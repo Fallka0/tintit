@@ -64,3 +64,19 @@ describe("preset contrast", () => {
     expect(contrastRatio(p.colors.text, p.colors.accent)).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("deriveColors", () => {
+  it("builds a readable dark palette from three picks", async () => {
+    const { deriveColors, contrastChecks } = await import("../src/derive");
+    const c = deriveColors({ bg: "#101418", accent: "#2f6fd6", text: "#eef1f6" });
+    expect(contrastChecks(c).every((x) => x.ok)).toBe(true);
+    expect(c.surface).not.toBe(c.bg);
+  });
+
+  it("builds a light palette and flags a bad accent", async () => {
+    const { deriveColors, contrastChecks } = await import("../src/derive");
+    const c = deriveColors({ bg: "#f4f1ea", accent: "#2a2a2a", text: "#1b1a18" });
+    expect(c.surfaceRaised).toBe("#ffffff");
+    expect(contrastChecks(c).find((x) => x.label.startsWith("Text on accent"))!.ok).toBe(false);
+  });
+});
