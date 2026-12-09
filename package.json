@@ -1,0 +1,13 @@
+{
+  "name": "tintit",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "pnpm --filter @tintit/extension dev",
+    "dev:firefox": "pnpm --filter @tintit/extension dev:firefox",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "engines": { "node": ">=22" }
+}

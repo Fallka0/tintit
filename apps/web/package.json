@@ -1,0 +1,12 @@
+{
+  "name": "@tintit/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler pages dev public",
+    "deploy": "wrangler pages deploy public --project-name tintit"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}
