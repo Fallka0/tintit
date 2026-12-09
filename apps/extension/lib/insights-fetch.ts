@@ -20,7 +20,8 @@ export async function fetchInsight(req: InsightRequest): Promise<MatchInsight | 
     if (!res.ok) return { error: `player ${res.status}` };
     const out = (await res.json()) as ProfileInsight;
     out.history = hist?.ok ? await hist.json() : null;
-    const mine = (await myNickname.getValue()).trim().toLowerCase();
+    // The name typed in the popup wins; otherwise the one FACEIT shows as signed in.
+    const mine = ((await myNickname.getValue()).trim() || (req.me ?? "")).toLowerCase();
     if (mine && out.nickname?.toLowerCase() === mine) out.eloLog = await recordElo(out.elo);
     return out;
   } catch {

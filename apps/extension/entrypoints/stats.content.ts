@@ -1,5 +1,5 @@
 import type { InsightRequest, MatchInsight, Page, ProfileInsight } from "@/lib/insights-types";
-import { pageFromPath } from "@/lib/insights-types";
+import { pageFromPath, signedInNickname } from "@/lib/insights-types";
 import { myNickname, showStats } from "@/lib/settings";
 import { CSS, MARK } from "@/lib/stats-inline";
 import { placeMatch, placeProfile } from "@/lib/stats-place";
@@ -26,6 +26,8 @@ export default defineContentScript({
     let data: MatchInsight | ProfileInsight | null = null;
     let scheduled = false;
 
+    // After an extension update the old copy of this script can still be on the page.
+    document.querySelectorAll(`style#tintit-stats`).forEach((el) => el.remove());
     const style = document.createElement("style");
     style.id = "tintit-stats";
     style.textContent = CSS;
@@ -37,7 +39,7 @@ export default defineContentScript({
       const page = enabled ? pageFromPath(location.pathname) : null;
       if (!page || !data) return;
       if (!style.isConnected) document.head.append(style);
-      if (page.kind === "match") placeMatch(data as MatchInsight, me);
+      if (page.kind === "match") placeMatch(data as MatchInsight, me || signedInNickname());
       else placeProfile(data as ProfileInsight);
     }
 
@@ -50,7 +52,7 @@ export default defineContentScript({
 
     async function load(page: NonNullable<Page>, k: string) {
       const req: InsightRequest =
-        page.kind === "match" ? { type: "tintit:insights", kind: "match", id: page.id } : { type: "tintit:insights", kind: "profile", nickname: page.nickname };
+        page.kind === "match" ? { type: "tintit:insights", kind: "match", id: page.id } : { type: "tintit:insights", kind: "profile", nickname: page.nickname, me: signedInNickname() };
       const res = (await browser.runtime.sendMessage(req).catch(() => null)) as (MatchInsight | ProfileInsight) & { error?: string } | null;
       if (k !== key) return; // navigated away meanwhile
       data = res && !res.error ? res : null;

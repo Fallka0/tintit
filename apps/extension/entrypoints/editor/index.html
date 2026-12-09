@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tintit · Theme editor</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Theme editor</h1>
+        <p class="lede">Changes show here and on any open FACEIT tab as you go.</p>
+      </header>
+      <div class="layout">
+        <form id="form" autocomplete="off">
+          <section>
+            <label class="field"><span>Name</span><input id="name" maxlength="40" /></label>
+          </section>
+
+          <section>
+            <h2>Colours</h2>
+            <div class="colors">
+              <label class="color"><input type="color" id="bg" /><span>Background</span></label>
+              <label class="color"><input type="color" id="accent" /><span>Accent</span></label>
+              <label class="color"><input type="color" id="text" /><span>Text</span></label>
+            </div>
+            <ul class="checks" id="checks"></ul>
+          </section>
+
+          <section>
+            <h2>Background image</h2>
+            <div class="tiles" id="photos" role="radiogroup" aria-label="Background image"></div>
+            <div class="drop" id="drop" tabindex="0" role="button">
+              <input type="file" id="file" accept="image/*" />
+              <div class="drop-empty">
+                <strong>Use your own image</strong>
+                <span>Drop it here or click to choose. JPG, PNG or WebP.</span>
+              </div>
+              <div class="drop-full">
+                <img id="own-thumb" alt="Your image" />
+                <div>
+                  <strong>Your image</strong>
+                  <span>Stays on this computer.</span>
+                  <button type="button" id="remove-image" class="link">Remove</button>
+                </div>
+              </div>
+            </div>
+            <p class="status" id="image-status" role="status"></p>
+            <div id="knobs"></div>
+          </section>
+
+          <section>
+            <h2>Look</h2>
+            <div class="field"><span>Panels</span><div class="seg" id="style"></div></div>
+            <div class="field"><span>Font</span><div class="seg" id="font"></div></div>
+            <label class="field slider"><span><span>Corners</span><output id="radius-out"></output></span><input type="range" id="radius" min="0" max="16" /></label>
+          </section>
+
+          <div class="actions">
+            <button type="button" id="save" class="primary">Save</button>
+            <button type="button" id="cancel">Cancel</button>
+            <button type="button" id="delete" class="danger" hidden>Delete</button>
+            <span class="grow"></span>
+            <button type="button" id="share">Submit to gallery</button>
+          </div>
+          <p class="status" id="status" role="status"></p>
+        </form>
+
+        <aside>
+          <div class="preview" id="preview">
+            <div class="pv-bg" id="pv-bg"></div>
+            <div class="pv-ui">
+              <div class="pv-side"><b>Tintit</b><i></i><i></i><i></i></div>
+              <div class="pv-main">
+                <div class="pv-card pv-head"><span class="pv-big">1748</span><span class="pv-muted">Elo</span><span class="grow"></span><span class="pv-btn">Play</span></div>
+                <div class="pv-row">
+                  <div class="pv-card"><span class="pv-muted">Won</span><b>16/30</b><span class="pv-win">W W L</span></div>
+                  <div class="pv-card"><span class="pv-muted">K/D</span><b>1.02</b><span class="pv-loss">L W L</span></div>
+                </div>
+                <div class="pv-card pv-list"><span>Mirage</span><span class="pv-muted">50%</span><span>Anubis</span><span class="pv-muted">55%</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="hint">A rough preview. Open FACEIT in another tab to see the real thing.</p>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -36,3 +36,6 @@ export const themeTweaks = storage.defineItem<Record<string, { blur?: number; di
 
 /** Images the user uploaded for their own themes (data URLs), by theme id. Never sent anywhere. */
 export const themeImages = storage.defineItem<Record<string, string>>("local:themeImages", { fallback: {} });
+
+/** Theme ids the user starred; they're listed first in the popup. */
+export const favoriteThemes = storage.defineItem<string[]>("local:favoriteThemes", { fallback: [] });

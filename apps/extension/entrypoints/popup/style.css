@@ -26,7 +26,7 @@ footer p { margin: 6px 0 0; }
 footer a { color: var(--muted); }
 .usage { display: flex; gap: 6px; align-items: center; margin-bottom: 2px; color: #c9ced8; }
 li { display: flex; flex-wrap: wrap; gap: 4px; }
-li > button:first-child { flex: 1; }
+li > button:nth-child(2) { flex: 1; }
 button.edit { width: auto; color: var(--muted); font-size: 12px; }
 button.new { margin: 0 6px 8px; width: calc(100% - 12px); justify-content: center; border: 1px dashed var(--line); color: var(--muted); }
 .editor { display: grid; gap: 8px; padding: 10px 14px 12px; }
@@ -50,3 +50,7 @@ button.new { margin: 0 6px 8px; width: calc(100% - 12px); justify-content: cente
 .slider output { color: #c9ced8; font-variant-numeric: tabular-nums; }
 .slider input { width: 100%; margin: 0; accent-color: var(--accent); }
 button.reset { justify-content: center; border: 1px solid var(--line); color: var(--muted); font-size: 12px; padding: 4px; }
+button.star { width: auto; padding: 8px 4px 8px 6px; color: #5b6271; font-size: 15px; line-height: 1; }
+button.star.on { color: #f2b84b; }
+button.star:hover { color: #f2b84b; background: none; }
+li.divider { height: 1px; background: var(--line); margin: 4px 8px; }

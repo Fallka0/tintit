@@ -41,11 +41,23 @@ export const CSS = `
 .${MARK}.h2h .row span:last-child { text-align: right; }
 .${MARK}.h2h .row em { font-style: normal; font-size: 12px; color: ${C.muted}; }
 .${MARK}.h2h .dim { color: ${C.muted}; }
-.${MARK} .veto { margin-top: 12px; }
+.${MARK} .veto { margin-top: 14px; }
 .${MARK} .vh { display: flex; justify-content: space-between; padding-bottom: 6px; }
-.${MARK} .vr { display: grid; grid-template-columns: 1fr auto 96px; gap: 10px; padding: 6px 0; border-top: 1px solid ${C.border}; font-size: 13px; }
-.${MARK} .vr span:last-child { text-align: right; font-size: 12px; }
-.${MARK} .vr.on span:first-child::after { content: " · played"; color: ${C.muted}; font-size: 11px; }
+.${MARK} .vr { display: grid; grid-template-columns: 1fr 64px 62px; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid ${C.border}; }
+.${MARK} .vname { display: grid; line-height: 1.25; }
+.${MARK} .vname b { font-size: 13px; }
+.${MARK} .vname .m { font-size: 11px; }
+.${MARK} .vr.on .vname b::after { content: " · played"; color: ${C.muted}; font-weight: 400; font-size: 11px; }
+.${MARK} .vbar { position: relative; height: 4px; background: ${C.border}; border-radius: 2px; }
+.${MARK} .vbar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: ${C.muted}; opacity: .6; }
+.${MARK} .vbar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: ${C.text}; }
+.${MARK} .vword { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.${MARK} .vr.good .vname b, .${MARK} .vr.good .vword { color: ${C.win}; }
+.${MARK} .vr.good .vbar i { background: ${C.win}; }
+.${MARK} .vr.bad .vname b, .${MARK} .vr.bad .vword { color: ${C.loss}; }
+.${MARK} .vr.bad .vbar i { background: ${C.loss}; }
+.${MARK} .vr.even .vword { color: ${C.text}; }
+.${MARK} .vr.none .vword { color: ${C.muted}; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .${MARK}.history { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 12px; }
 .${MARK} .hrow { display: grid; grid-template-columns: 1fr 1fr 76px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid ${C.border}; font-size: 13px; }
 .${MARK} .hrow > span:last-child { text-align: right; white-space: nowrap; }
@@ -221,25 +233,45 @@ export function headToHead(data: MatchInsight, mine: number | null = null): HTML
  * favours. With the user's team known it says "you"/"them"; best for the user first.
  */
 function veto(data: MatchInsight, mine: number | null): HTMLElement {
-  // Columns stay in team order (like the rows above); "you"/"them" are just labels.
-  const sign = mine === 1 ? -1 : 1;
-  const rows = vetoRows(data).sort((x, y) => sign * ((y.edge ?? -999 * sign) - (x.edge ?? -999 * sign)));
   const picked = data.maps[0] ?? null;
-  const names =
-    mine === null ? [data.teams[0]?.name ?? "Team 1", data.teams[1]?.name ?? "Team 2"]
-    : mine === 0 ? ["You", "Them"] : ["Them", "You"];
-  const wrap = h("div", "veto", h("div", "cap vh", h("span", "", picked ? "Map pool" : "Map vote"), h("span", "", `${names[0]} · ${names[1]}`)));
+  const teamName = (i: number) => data.teams[i]?.name ?? `Team ${i + 1}`;
+  // Edges from the user's side when we know it, else from team one's.
+  const side = mine ?? 0;
+  const rows = vetoRows(data)
+    .map((r) => ({ ...r, us: side === 0 ? r.a : r.b, them: side === 0 ? r.b : r.a, edge: r.edge === null ? null : side === 0 ? r.edge : -r.edge }))
+    .sort((x, y) => (y.edge ?? -999) - (x.edge ?? -999));
+
+  const head = h("div", "cap vh", h("span", "", picked ? "Maps" : "Map picks"), h("span", "", mine === null ? "" : "you vs them"));
+  const wrap = h("div", "veto", head);
+  const pct = (t: { winRate: number | null }) => (t.winRate === null ? "–" : `${Math.round(t.winRate)}%`);
   for (const r of rows) {
-    const pct = (t: { winRate: number | null }) => (t.winRate === null ? "–" : `${Math.round(t.winRate)}%`);
-    const even = r.edge !== null && Math.abs(r.edge) < 3;
-    const side = r.edge === null || even ? null : r.edge > 0 ? 0 : 1;
-    const edge = r.edge === null ? "too few matches" : even ? "even" : `+${Math.round(Math.abs(r.edge))} ${names[side!]!.toLowerCase()}`;
-    // Colour only says good or bad for the user, so without a known team it stays neutral.
-    const cls = side === null ? "m" : mine === null ? "" : side === mine ? "w" : "l";
-    const line = h("div", `vr${r.map === picked ? " on" : ""}`, h("span", "", r.map), h("span", "m", `${pct(r.a)} · ${pct(r.b)}`), h("span", cls, edge));
-    line.title = `${names[0]}: ${pct(r.a)} over ${r.a.matches} matches · ${names[1]}: ${pct(r.b)} over ${r.b.matches} matches (all five players together)`;
+    const strong = r.edge !== null && Math.abs(r.edge) >= 3;
+    let verdict: string;
+    let tone: "good" | "bad" | "even" | "none";
+    if (r.edge === null) [verdict, tone] = ["few games", "none"];
+    else if (!strong) [verdict, tone] = ["even", "even"];
+    else if (mine === null) [verdict, tone] = [`${teamName(r.edge > 0 ? 0 : 1)}`, "even"];
+    else [verdict, tone] = r.edge > 0 ? ["pick", "good"] : ["ban", "bad"];
+
+    // A bar from the middle: right = better for you, left = worse. Full width at ±15 points.
+    const bar = h("span", "vbar");
+    if (r.edge !== null && strong) {
+      const fill = h("i", "");
+      const w = Math.min(50, (Math.abs(r.edge) / 15) * 50);
+      fill.style.width = `${w}%`;
+      fill.style[r.edge > 0 ? "left" : "right"] = "50%";
+      bar.append(fill);
+    }
+    const label = h("span", "vname", h("b", "", r.map), h("span", "m", mine === null ? `${pct(r.a)} vs ${pct(r.b)}` : `${pct(r.us)} vs ${pct(r.them)}`));
+    const line = h("div", `vr ${tone}${r.map === picked ? " on" : ""}`, label, bar, h("span", "vword", verdict));
+    const who = mine === null ? [teamName(0), teamName(1)] : ["You", "Them"];
+    line.title =
+      r.edge === null
+        ? "One side has played this map too little to compare."
+        : `${who[0]}: ${pct(mine === null ? r.a : r.us)} won over ${(mine === null ? r.a : r.us).matches} games · ${who[1]}: ${pct(mine === null ? r.b : r.them)} over ${(mine === null ? r.b : r.them).matches} games (all five players together)`;
     wrap.append(line);
   }
+  if (mine === null && rows.length) wrap.append(h("p", "note", "Colours show when you're in the match."));
   return wrap;
 }
 

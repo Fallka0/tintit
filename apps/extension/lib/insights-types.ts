@@ -67,7 +67,7 @@ export interface ProfileInsight extends PlayerInsight {
 
 export type InsightRequest =
   | { type: "tintit:insights"; kind: "match"; id: string }
-  | { type: "tintit:insights"; kind: "profile"; nickname: string };
+  | { type: "tintit:insights"; kind: "profile"; nickname: string; me?: string };
 
 /** Where on FACEIT we are, from the URL. */
 export type Page = { kind: "match"; id: string } | { kind: "profile"; nickname: string } | null;
@@ -78,4 +78,9 @@ export function pageFromPath(path: string): Page {
   const player = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?players\/([A-Za-z0-9_-]{2,32})(?:\/|$)/.exec(path);
   if (player) return { kind: "profile", nickname: player[1]! };
   return null;
+}
+
+/** The logged-in user's nickname, from FACEIT's account button in the sidebar. */
+export function signedInNickname(doc: Document = document): string {
+  return doc.querySelector('[class*="_profileLink"] [class*="_nickname"]')?.textContent?.trim() ?? "";
 }

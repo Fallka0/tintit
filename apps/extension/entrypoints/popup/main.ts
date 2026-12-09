@@ -1,7 +1,6 @@
 import { PRESETS, type Theme } from "@tintit/themes";
-import { activeThemeId, enabled, importedThemes, myNickname, shareUsage, showStats, themeTweaks } from "@/lib/settings";
-import { backdropSliders } from "./backdrop";
-import { isOwn, openEditor } from "./editor";
+import { backdropSliders } from "@/lib/backdrop-ui";
+import { activeThemeId, enabled, favoriteThemes, importedThemes, myNickname, shareUsage, showStats, themeTweaks } from "@/lib/settings";
 import { IS_FIREFOX, sendDailyActive } from "@/lib/usage";
 
 const list = document.querySelector<HTMLUListElement>("#themes")!;
@@ -11,16 +10,13 @@ const stats = document.querySelector<HTMLInputElement>("#show-stats")!;
 const nick = document.querySelector<HTMLInputElement>("#nickname")!;
 const main = document.querySelector<HTMLElement>("main")!;
 
+/** Themes made in the editor; only these can be edited or deleted. */
+const isOwn = (t: Theme) => t.id.startsWith("my-");
+
+/** The editor needs room (and a file picker, which closes popups), so it opens in a tab. */
 function edit(theme: Theme | null) {
-  void openEditor(main, theme, () => {
-    main.replaceChildren(list, newButton);
-    void void render().then(async () => {
-  const id = new URLSearchParams(location.search).get("edit");
-  if (!id) return;
-  const theme = (await importedThemes.getValue()).find((t) => t.id === id);
-  if (theme && isOwn(theme)) edit(theme);
-});
-  });
+  const url = browser.runtime.getURL(`/editor.html${theme ? `?id=${encodeURIComponent(theme.id)}` : ""}` as "/editor.html");
+  void browser.tabs.create({ url }).then(() => window.close());
 }
 
 const newButton = document.createElement("button");
@@ -31,19 +27,35 @@ newButton.addEventListener("click", () => edit(null));
 main.append(newButton);
 
 async function render() {
-  const [isEnabled, activeId, imported] = await Promise.all([
+  const [isEnabled, activeId, imported, favs] = await Promise.all([
     enabled.getValue(),
     activeThemeId.getValue(),
     importedThemes.getValue(),
+    favoriteThemes.getValue(),
   ]);
   toggle.checked = isEnabled;
   usage.checked = await usageOn();
   stats.checked = await showStats.getValue();
   nick.value = await myNickname.getValue();
-  list.replaceChildren(...[...PRESETS, ...imported].map((t) => item(t, t.id === activeId)));
+  // Starred first (in the order starred), then the rest as before.
+  const all = [...PRESETS, ...imported];
+  const starred = favs.map((id) => all.find((t) => t.id === id)).filter((t): t is Theme => Boolean(t));
+  const rest = all.filter((t) => !favs.includes(t.id));
+  list.replaceChildren(
+    ...starred.map((t) => item(t, t.id === activeId, true)),
+    ...(starred.length && rest.length ? [divider()] : []),
+    ...rest.map((t) => item(t, t.id === activeId, false)),
+  );
 }
 
-function item(theme: Theme, active: boolean): HTMLLIElement {
+function divider() {
+  const li = document.createElement("li");
+  li.className = "divider";
+  li.setAttribute("role", "presentation");
+  return li;
+}
+
+function item(theme: Theme, active: boolean, fav: boolean): HTMLLIElement {
   const li = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
@@ -63,7 +75,19 @@ function item(theme: Theme, active: boolean): HTMLLIElement {
 
   button.append(swatch, name);
   button.addEventListener("click", () => activeThemeId.setValue(theme.id).then(render));
-  li.append(button);
+  const star = document.createElement("button");
+  star.type = "button";
+  star.className = `star${fav ? " on" : ""}`;
+  star.textContent = fav ? "★" : "☆";
+  star.setAttribute("aria-pressed", String(fav));
+  star.setAttribute("aria-label", `${fav ? "Unstar" : "Star"} ${theme.name}`);
+  star.title = fav ? "Remove from favourites" : "Add to favourites";
+  star.addEventListener("click", async () => {
+    const favs = await favoriteThemes.getValue();
+    await favoriteThemes.setValue(fav ? favs.filter((id) => id !== theme.id) : [...favs, theme.id]);
+    await render();
+  });
+  li.append(star, button);
   if (!isOwn(theme) && theme.background) {
     const adjust = document.createElement("button");
     adjust.type = "button";
@@ -146,9 +170,4 @@ usage.addEventListener("change", async () => {
   await shareUsage.setValue(usage.checked);
   if (usage.checked) void sendDailyActive();
 });
-void render().then(async () => {
-  const id = new URLSearchParams(location.search).get("edit");
-  if (!id) return;
-  const theme = (await importedThemes.getValue()).find((t) => t.id === id);
-  if (theme && isOwn(theme)) edit(theme);
-});
+void render();
