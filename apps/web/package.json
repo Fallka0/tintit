@@ -2,11 +2,22 @@
   "name": "@tintit/web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "build": "esbuild src/main.ts --bundle --minify --format=esm --target=es2022 --outfile=public/assets/app.js",
+    "watch": "pnpm build --watch",
+    "dev": "pnpm build && wrangler dev",
+    "deploy": "pnpm build && wrangler deploy",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@tintit/themes": "workspace:*",
+    "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
     "wrangler": "^4.172.1"
   }
 }

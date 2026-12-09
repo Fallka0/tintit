@@ -9,3 +9,5 @@ dist/
 !.env.example
 *.zip
 .DS_Store
+
+apps/web/public/assets/

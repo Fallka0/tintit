@@ -3,29 +3,87 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tintit — open-source themes for FACEIT</title>
-  <meta name="description" content="Re-skin FACEIT with ready-made or community themes. Free, open source, no ads, no tracking.">
-  <meta property="og:title" content="Tintit — open-source themes for FACEIT">
-  <meta property="og:description" content="Re-skin FACEIT with ready-made or community themes. Free, open source, no ads, no tracking.">
+  <title>Tintit · themes for FACEIT</title>
+  <meta name="description" content="A free, open-source browser extension that re-skins FACEIT. Eight themes, no ads, no tracking.">
+  <meta property="og:title" content="Tintit · themes for FACEIT">
+  <meta property="og:description" content="A free, open-source browser extension that re-skins FACEIT. Eight themes, no ads, no tracking.">
+  <meta property="og:image" content="/img/themes/arctic.webp">
+  <meta name="theme-color" content="#0c0b0e">
+  <link rel="preload" href="/fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
+  <header class="nav">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>tintit</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#themes">Make a theme</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="nav-cta" href="https://github.com/Fallka0/tintit">GitHub</a>
+  </header>
+
   <main>
-    <h1>Make FACEIT look like yours.</h1>
-    <p>Tintit is a free, open-source browser extension that re-skins FACEIT. Pick a preset, tweak the colors, or install a theme from the community gallery.</p>
-    <div class="cta">
-      <a href="https://github.com/Fallka0/tintit">Coming soon: Chrome &amp; Firefox</a>
-      <a href="https://github.com/Fallka0/tintit">View on GitHub</a>
-    </div>
-    <h2>Why Tintit</h2>
-    <ul>
-      <li><strong>Open source</strong>, MIT licensed. Read every line it runs.</li>
-      <li><strong>No ads, no tracking, no partner banners.</strong></li>
-      <li><strong>Safe themes:</strong> gallery themes are colors only, never raw code.</li>
-    </ul>
-    <footer>
-      <a href="/privacy">Privacy</a> · Tintit is not affiliated with, endorsed by, or sponsored by FACEIT.
-    </footer>
+    <section class="hero">
+      <p class="badge">Open source · free forever</p>
+      <h1>Make FACEIT<br>look like yours</h1>
+      <p class="lead">Tintit is a browser extension that re-skins FACEIT. Pick a theme, reload, play. No ads, no tracking, and a theme is only ever colours.</p>
+
+      <div class="strip" data-carousel aria-label="Theme carousel. Use the left and right arrow keys to browse.">
+        <div class="strip-static">
+          <img src="/img/themes/midnight.webp" alt="Midnight theme: rain on a neon street">
+          <img src="/img/themes/arctic.webp" alt="Arctic theme: an iceberg">
+          <img src="/img/themes/ember.webp" alt="Ember theme: desert dunes">
+          <img src="/img/themes/forest.webp" alt="Forest theme: fog in pine trees">
+          <img src="/img/themes/sakura.webp" alt="Sakura theme: cherry blossom">
+        </div>
+      </div>
+
+      <p class="now" aria-live="polite"><b data-theme-name>Midnight</b> <span data-theme-subject></span> <span class="sw" data-theme-swatches></span></p>
+
+      <div class="cta">
+        <a class="btn" href="https://github.com/Fallka0/tintit">Get it on GitHub</a>
+        <p class="soon">Chrome and Firefox stores: coming soon</p>
+      </div>
+    </section>
+
+    <section class="how" id="how">
+      <h2>Three steps, no account</h2>
+      <ol>
+        <li><span>1</span><div><h3>Install</h3><p>Add Tintit to Chrome, Edge, Brave or Firefox.</p></div></li>
+        <li><span>2</span><div><h3>Pick a theme</h3><p>Click the icon, choose one of eight. Switch whenever you like.</p></div></li>
+        <li><span>3</span><div><h3>Play</h3><p>FACEIT changes colour. Your match, your stats and your account stay exactly as they are.</p></div></li>
+      </ol>
+    </section>
+
+    <section class="make" id="themes">
+      <div>
+        <h2>A theme is ten colours</h2>
+        <p>A background, two surfaces, a border, two text colours, an accent and the text on it, plus win and loss. That is the whole format. No scripts, no stylesheets, so a theme from a stranger can't do anything but change colour.</p>
+        <p>Every theme has to pass contrast checks before it ships, so text stays readable.</p>
+        <a class="link" href="https://github.com/Fallka0/tintit/blob/main/packages/themes/src/schema.ts">See the format</a>
+      </div>
+      <ul class="tokens" aria-label="The ten theme colours, shown for Arctic">
+        <li style="--c:#242933">bg</li><li style="--c:#2e3440">surface</li><li style="--c:#3b4252">surfaceRaised</li><li style="--c:#434c5e">border</li><li style="--c:#eceff4;--t:#242933">text</li>
+        <li style="--c:#a3abbd;--t:#242933">textMuted</li><li style="--c:#5e81ac">accent</li><li style="--c:#eceff4;--t:#242933">accentText</li><li style="--c:#a3be8c;--t:#242933">win</li><li style="--c:#bf616a">loss</li>
+      </ul>
+    </section>
+
+    <section class="faq" id="faq">
+      <h2>Questions</h2>
+      <details><summary>Is it safe?</summary><p>Tintit only changes colours in your browser. It does not touch the game, the FACEIT client or the anti-cheat, and it never sees your login. The code is public, so you don't have to take our word for it.</p></details>
+      <details><summary>Does it collect anything?</summary><p>No. No analytics, no tracking, no ads. Your settings stay in your browser. <a href="/privacy">Privacy policy</a>.</p></details>
+      <details><summary>Does it work on Firefox?</summary><p>Yes, Chrome and every browser built on it (Edge, Brave, Opera) plus Firefox.</p></details>
+      <details><summary>Can I make my own theme?</summary><p>Soon, inside the extension. You will be able to share it in a community gallery too.</p></details>
+      <details><summary>Is this made by FACEIT?</summary><p>No. Tintit is an independent project and is not affiliated with, endorsed by, or sponsored by FACEIT.</p></details>
+    </section>
   </main>
+
+  <footer class="foot">
+    <p><a href="https://github.com/Fallka0/tintit">GitHub</a> · <a href="/privacy">Privacy</a> · Photos from <a href="https://unsplash.com">Unsplash</a></p>
+    <p>Tintit is not affiliated with, endorsed by, or sponsored by FACEIT.</p>
+  </footer>
 </body>
 </html>

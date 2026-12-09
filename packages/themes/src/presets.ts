@@ -58,4 +58,37 @@ export const PRESETS: Theme[] = [
       win: "#d4d4d4", loss: "#737373",
     },
   },
+  {
+    ...base,
+    id: "sakura",
+    name: "Sakura",
+    radius: 8,
+    colors: {
+      bg: "#1a1216", surface: "#251a20", surfaceRaised: "#33242c", border: "#46313c",
+      text: "#fbeef3", textMuted: "#c4a5b2", accent: "#c4416f", accentText: "#ffffff",
+      win: "#8fd6a8", loss: "#ff7a8a",
+    },
+  },
+  {
+    ...base,
+    id: "dusk",
+    name: "Dusk",
+    radius: 6,
+    colors: {
+      bg: "#15111f", surface: "#1e182c", surfaceRaised: "#2a213d", border: "#3a2e54",
+      text: "#efeaf9", textMuted: "#a99fc2", accent: "#6d4bd1", accentText: "#ffffff",
+      win: "#6fe3b4", loss: "#ff6b8b",
+    },
+  },
+  {
+    ...base,
+    id: "lagoon",
+    name: "Lagoon",
+    radius: 10,
+    colors: {
+      bg: "#071618", surface: "#0d2225", surfaceRaised: "#143034", border: "#1f4246",
+      text: "#e4f7f5", textMuted: "#8ab8b3", accent: "#0f7f86", accentText: "#ffffff",
+      win: "#5ee6a8", loss: "#ff7b6b",
+    },
+  },
 ];
