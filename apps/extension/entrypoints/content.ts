@@ -36,7 +36,7 @@ async function apply() {
 
   const style = existing ?? document.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = `${themeToVars(theme)}\n${faceitCss()}`;
+  style.textContent = `${themeToVars(theme)}\n${faceitCss({ font: theme.font !== null })}`;
   // At document_start <head> may not exist yet; documentElement always does.
   if (!style.isConnected) (document.head ?? document.documentElement).append(style);
 

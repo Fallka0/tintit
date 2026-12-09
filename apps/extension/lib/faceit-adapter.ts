@@ -81,17 +81,20 @@ export const FACEIT_TOKENS: Record<string, string> = {
   "common-error": v("loss"),
   "common-destructive": v("loss"),
   "common-busy": v("loss"),
-
-  // Typography (falls back to FACEIT's own font when the theme sets none)
-  "font-family": `var(${cssVar("font")}, inherit)`,
 };
 
-/** CSS that applies the active Tintit variables to FACEIT. */
-export function faceitCss(): string {
+/**
+ * CSS that applies the active Tintit variables to FACEIT.
+ *
+ * FACEIT's font is only replaced when the theme names one. Overriding the font
+ * token with a fallback like `inherit` drops some FACEIT pages (e.g. the login
+ * screens) to the browser's default serif.
+ */
+export function faceitCss(opts: { font?: boolean } = {}): string {
+  const entries = Object.entries(FACEIT_TOKENS);
+  if (opts.font) entries.push(["font-family", `var(${cssVar("font")})`]);
   // Doubled :root beats FACEIT's own :root rule regardless of load order.
-  const tokens = Object.entries(FACEIT_TOKENS)
-    .map(([name, value]) => `  --f-${name}: ${value};`)
-    .join("\n");
+  const tokens = entries.map(([name, value]) => `  --f-${name}: ${value};`).join("\n");
   return `:root:root {\n${tokens}\n}
 html, body { background-color: ${v("bg")} !important; }
 ::selection { background: ${v("accent")}; color: ${v("accentText")}; }

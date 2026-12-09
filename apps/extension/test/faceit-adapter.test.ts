@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rewriteValue } from "../lib/faceit-adapter";
+import { faceitCss, rewriteValue } from "../lib/faceit-adapter";
 
 describe("rewriteValue", () => {
   it("maps FACEIT token literals to their variables", () => {
@@ -23,5 +23,15 @@ describe("rewriteValue", () => {
   it("leaves brand and unknown colors alone", () => {
     expect(rewriteValue("rgb(255, 255, 255)")).toBe("rgb(255, 255, 255)");
     expect(rewriteValue("rgb(252, 217, 42)")).toBe("rgb(252, 217, 42)");
+  });
+});
+
+describe("faceitCss", () => {
+  it("leaves FACEIT's font alone when the theme sets none", () => {
+    expect(faceitCss()).not.toContain("--f-font-family");
+  });
+
+  it("uses the theme font when there is one", () => {
+    expect(faceitCss({ font: true })).toContain("--f-font-family: var(--tintit-font);");
   });
 });
