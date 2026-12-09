@@ -1,5 +1,5 @@
 import { PRESETS, themeToVars, type Theme } from "@tintit/themes";
-import { FACEIT_RULES } from "@/lib/faceit-adapter";
+import { faceitCss, watchLiteralColors } from "@/lib/faceit-adapter";
 import { activeThemeId, enabled, importedThemes } from "@/lib/settings";
 
 const STYLE_ID = "tintit-theme";
@@ -15,6 +15,8 @@ export default defineContentScript({
   },
 });
 
+let stopWatching: (() => void) | null = null;
+
 async function apply() {
   const [isEnabled, id, imported] = await Promise.all([
     enabled.getValue(),
@@ -26,12 +28,17 @@ async function apply() {
 
   if (!isEnabled || !theme) {
     existing?.remove();
+    // Rewritten rules point at FACEIT's own tokens again, so nothing to undo.
+    stopWatching?.();
+    stopWatching = null;
     return;
   }
 
   const style = existing ?? document.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = `${themeToVars(theme)}\n${FACEIT_RULES}`;
+  style.textContent = `${themeToVars(theme)}\n${faceitCss()}`;
   // At document_start <head> may not exist yet; documentElement always does.
   if (!style.isConnected) (document.head ?? document.documentElement).append(style);
+
+  stopWatching ??= watchLiteralColors();
 }

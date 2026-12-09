@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRESETS, themeToVars, validateTheme } from "../src";
+import { contrastRatio, PRESETS, themeToVars, validateTheme } from "../src";
 
 describe("presets", () => {
   it.each(PRESETS.map((p) => [p.id, p] as const))("%s is valid", (_id, preset) => {
@@ -39,5 +39,15 @@ describe("themeToVars", () => {
     const css = themeToVars(PRESETS[0]!);
     expect(css).toContain("--tintit-surface-raised: #1b2230;");
     expect(css).toContain("--tintit-radius: 6px;");
+  });
+});
+
+describe("preset contrast", () => {
+  // FACEIT draws its normal text color on top of the primary color (buttons),
+  // so the accent must contrast with `text`, not only with `accentText`.
+  it.each(PRESETS.map((p) => [p.id, p] as const))("%s keeps text readable", (_id, p) => {
+    expect(contrastRatio(p.colors.text, p.colors.bg)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(p.colors.textMuted, p.colors.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(p.colors.text, p.colors.accent)).toBeGreaterThanOrEqual(3);
   });
 });

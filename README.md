@@ -16,12 +16,20 @@ Open-source themes for FACEIT. Free, no ads, no tracking.
 ## How theming works
 
 A theme is **data only**: ten color tokens, a corner radius and an optional font name
-(see `packages/themes/src/schema.ts`). The extension turns it into CSS custom
-properties (`--tintit-bg`, `--tintit-accent`, …), and `apps/extension/lib/faceit-adapter.ts`
-maps those variables onto FACEIT's markup. Gallery themes can never contain raw CSS,
+(see `packages/themes/src/schema.ts`). Gallery themes can never contain raw CSS,
 so installing one is safe.
 
-When FACEIT changes its layout, the adapter is the only file that needs fixing.
+FACEIT has its own design-token system (~250 `--f-*` CSS variables on `:root`,
+used ~3,300 times). `apps/extension/lib/faceit-adapter.ts` redefines FACEIT's
+semantic tokens (surfaces, text scale, primary/secondary, win/loss) in terms of
+Tintit's variables, so we never target hashed class names. Older styled-components
+parts of the site inline the same token values as literal colors; the adapter
+rewrites those literals back to `var(--f-*)`, which is a visual no-op without a theme.
+
+The adapter is the only file that knows FACEIT internals.
+
+**Preset rule:** FACEIT draws its normal text color on primary buttons, so a theme's
+`accent` must contrast with `text` (≥ 3:1). Tests enforce this for presets.
 
 ## Development
 
