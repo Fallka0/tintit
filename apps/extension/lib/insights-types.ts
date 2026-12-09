@@ -28,6 +28,10 @@ export interface Form {
 
 export interface PlayerInsight {
   id: string;
+  /** Nickname in a match roster (match data only); may differ from today's nickname. */
+  alias?: string | null;
+  /** Match data only: FACEIT didn't answer for this player. */
+  missing?: boolean;
   nickname: string | null;
   avatar: string | null;
   elo: number | null;

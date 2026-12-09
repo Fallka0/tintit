@@ -1,64 +1,72 @@
 import type { InsightRequest, MatchInsight, Page, PlayerInsight } from "@/lib/insights-types";
 import { pageFromPath } from "@/lib/insights-types";
 import { showStats } from "@/lib/settings";
-import { mountPanel, renderMatch, renderProfile } from "@/lib/stats-panel";
+import { CSS, MARK } from "@/lib/stats-inline";
+import { placeMatch, placeProfile } from "@/lib/stats-place";
 
-/** Player stats on FACEIT match rooms and profiles. FACEIT is a single-page app, so we follow the URL. */
+/**
+ * Player stats inside FACEIT's match rooms and profiles. FACEIT is a
+ * single-page app that re-renders often, so we follow the URL and put our
+ * pieces back whenever FACEIT's DOM changes. If FACEIT's layout changes and
+ * we can't find our anchors, nothing is shown rather than something broken.
+ */
+
 export default defineContentScript({
   matches: ["*://www.faceit.com/*"],
   runAt: "document_idle",
   async main() {
-    let panel: ReturnType<typeof mountPanel> | null = null;
-    let current = "";
-    let hiddenFor = "";
     let enabled = await showStats.getValue();
-    showStats.watch((v) => {
-      enabled = v;
-      current = "";
-      check();
-    });
+    let key = "";
+    let data: MatchInsight | PlayerInsight | null = null;
+    let scheduled = false;
 
-    const keyOf = (p: Page) => (p ? (p.kind === "match" ? `m:${p.id}` : `p:${p.nickname.toLowerCase()}`) : "");
+    const style = document.createElement("style");
+    style.id = "tintit-stats";
+    style.textContent = CSS;
 
-    async function load(page: NonNullable<Page>, key: string) {
-      panel ??= mountPanel(() => {
-        hiddenFor = current;
-        panel?.remove();
-        panel = null;
-      });
+    const clear = () => document.querySelectorAll(`.${MARK}`).forEach((el) => el.remove());
+
+    function place() {
+      scheduled = false;
+      const page = enabled ? pageFromPath(location.pathname) : null;
+      if (!page || !data) return;
+      if (!style.isConnected) document.head.append(style);
+      if (page.kind === "match") placeMatch(data as MatchInsight);
+      else placeProfile(data as PlayerInsight);
+    }
+
+    const schedule = () => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(place);
+    };
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+
+    async function load(page: NonNullable<Page>, k: string) {
       const req: InsightRequest =
         page.kind === "match" ? { type: "tintit:insights", kind: "match", id: page.id } : { type: "tintit:insights", kind: "profile", nickname: page.nickname };
-      panel.loading(page.kind === "match" ? "Match stats" : page.nickname, "loading…");
-      const data = (await browser.runtime.sendMessage(req).catch(() => ({ error: "offline" }))) as (MatchInsight | PlayerInsight) & { error?: string };
-      if (key !== current || !panel) return; // navigated away meanwhile
-      if (!data || data.error) {
-        panel.error(page.kind === "match" ? "Match stats" : page.nickname, data?.error?.startsWith("player 404") ? "No FACEIT player with that name." : "Stats didn't load. FACEIT may be busy; try again in a minute.");
-        return;
-      }
-      if (page.kind === "match") {
-        const m = data as MatchInsight;
-        panel.show("Match stats", m.maps[0] ? m.maps[0] : "map not picked yet", renderMatch(m));
-      } else {
-        const p = data as PlayerInsight;
-        panel.show(p.nickname ?? page.nickname, `last ${p.form?.played ?? 0} matches`, renderProfile(p));
-      }
+      const res = (await browser.runtime.sendMessage(req).catch(() => null)) as (MatchInsight | PlayerInsight) & { error?: string } | null;
+      if (k !== key) return; // navigated away meanwhile
+      data = res && !res.error ? res : null;
+      schedule();
     }
 
     function check() {
       const page = enabled ? pageFromPath(location.pathname) : null;
-      const key = keyOf(page);
-      if (key === current) return;
-      current = key;
-      if (!page || key === hiddenFor) {
-        panel?.remove();
-        panel = null;
-        return;
-      }
-      void load(page, key);
+      const k = page ? (page.kind === "match" ? `m:${page.id}` : `p:${page.nickname.toLowerCase()}`) : "";
+      if (k === key) return;
+      key = k;
+      data = null;
+      clear();
+      if (page) void load(page, k);
     }
 
+    showStats.watch((v) => {
+      enabled = v;
+      key = "";
+      check();
+    });
     check();
-    // Cheap and robust for a single-page app: look at the URL twice a second.
     setInterval(check, 500);
   },
 });

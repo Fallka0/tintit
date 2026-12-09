@@ -212,10 +212,15 @@ insights.get("/match/:id", async (c) => {
     // FACEIT throttles bursts: at most 3 players (9 requests) at a time.
     const all = await pool(sides.flatMap((t) => t.roster), 3, async (r) => {
       const pid = s(r.player_id, 40) ?? "";
-      const p = ID.test(pid) ? await player(c.env, pid, 10).catch(() => null) : null;
+      // One retry after a pause: FACEIT sometimes refuses a burst.
+      const p = ID.test(pid)
+        ? await player(c.env, pid, 10).catch(() => new Promise((r) => setTimeout(r, 700)).then(() => player(c.env, pid, 10)).catch(() => null))
+        : null;
+      // `alias`: the name in this match's roster, which can differ from today's nickname.
+      const alias = s(r.nickname);
       return p
-        ? { ...p, recent: p.recent.map(({ win, map }) => ({ win, map })) }
-        : { id: pid, nickname: s(r.nickname), avatar: null, level: n(r.skill_level), elo: null, recent: [], maps: [], form: null };
+        ? { ...p, alias, recent: p.recent.map(({ win, map }) => ({ win, map })) }
+        : { id: pid, alias, nickname: alias, avatar: null, level: n(r.skill_level), elo: null, recent: [], maps: [], form: null, missing: true };
     });
     let i = 0;
     const out = sides.map((t) => ({ name: t.name, players: t.roster.map(() => all[i++]) }));
