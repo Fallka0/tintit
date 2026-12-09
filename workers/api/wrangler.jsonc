@@ -8,6 +8,13 @@
     // Comma-separated origins allowed to call the API from a web page.
     "ALLOWED_ORIGINS": "https://tintit-web.planary.workers.dev"
   },
+  // Per-IP limits (counted per Cloudflare location). FACEIT lookups use our FACEIT
+  // key's quota, so they're the tightest; a match room is ten players at once.
+  "ratelimits": [
+    { "name": "RL_FACEIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_MATCH", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RL_WRITE", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
