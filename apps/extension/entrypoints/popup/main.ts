@@ -1,6 +1,7 @@
 import { PRESETS, type Theme } from "@tintit/themes";
 import { backdropSliders } from "@/lib/backdrop-ui";
-import { activeThemeId, enabled, favoriteThemes, importedThemes, myNickname, shareUsage, showStats, themeTweaks } from "@/lib/settings";
+import { activeThemeId, enabled, favoriteThemes, hiddenStats, importedThemes, myNickname, shareUsage, showStats, themeTweaks } from "@/lib/settings";
+import { MODULES, PAGE_LABEL } from "@/lib/stats-modules";
 import { IS_FIREFOX, sendDailyActive } from "@/lib/usage";
 
 const list = document.querySelector<HTMLUListElement>("#themes")!;
@@ -37,6 +38,7 @@ async function render() {
   usage.checked = await usageOn();
   stats.checked = await showStats.getValue();
   nick.value = await myNickname.getValue();
+  await renderModules();
   // Starred first (in the order starred), then the rest as before.
   const all = [...PRESETS, ...imported];
   const starred = favs.map((id) => all.find((t) => t.id === id)).filter((t): t is Theme => Boolean(t));
@@ -108,6 +110,36 @@ function item(theme: Theme, active: boolean, fav: boolean): HTMLLIElement {
     li.append(pen);
   }
   return li;
+}
+
+/** One checkbox per stats module, grouped by page. */
+async function renderModules() {
+  const hidden = new Set(await hiddenStats.getValue());
+  const root = document.querySelector<HTMLElement>("#modules")!;
+  root.replaceChildren();
+  for (const page of ["match", "profile"] as const) {
+    const head = document.createElement("p");
+    head.className = "mod-head";
+    head.textContent = PAGE_LABEL[page];
+    root.append(head);
+    for (const m of MODULES.filter((x) => x.page === page)) {
+      const label = document.createElement("label");
+      label.className = "usage";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !hidden.has(m.id);
+      box.addEventListener("change", async () => {
+        const next = new Set(await hiddenStats.getValue());
+        if (box.checked) next.delete(m.id);
+        else next.add(m.id);
+        await hiddenStats.setValue([...next]);
+      });
+      const text = document.createElement("span");
+      text.textContent = m.label;
+      label.append(box, text);
+      root.append(label);
+    }
+  }
 }
 
 /** Blur and photo visibility for a theme you can't edit; changes apply live. */

@@ -1,8 +1,8 @@
 import type { InsightRequest, MatchInsight, Page, ProfileInsight } from "@/lib/insights-types";
 import { pageFromPath, signedInNickname } from "@/lib/insights-types";
-import { myNickname, showStats } from "@/lib/settings";
+import { hiddenStats, myNickname, showStats } from "@/lib/settings";
 import { CSS, MARK } from "@/lib/stats-inline";
-import { placeMatch, placeProfile } from "@/lib/stats-place";
+import { placeMatch, placeProfile, type Prefs } from "@/lib/stats-place";
 
 /**
  * Player stats inside FACEIT's match rooms and profiles. FACEIT is a
@@ -17,6 +17,17 @@ export default defineContentScript({
   async main() {
     let enabled = await showStats.getValue();
     let me = await myNickname.getValue();
+    let hidden: Set<string> = new Set(await hiddenStats.getValue());
+    const prefs = (): Prefs => ({
+      hidden,
+      save: (next) => void hiddenStats.setValue(next),
+      hideAll: () => void showStats.setValue(false),
+    });
+    hiddenStats.watch((v) => {
+      hidden = new Set(v);
+      clear();
+      schedule();
+    });
     myNickname.watch((v) => {
       me = v;
       clear();
@@ -39,8 +50,8 @@ export default defineContentScript({
       const page = enabled ? pageFromPath(location.pathname) : null;
       if (!page || !data) return;
       if (!style.isConnected) document.head.append(style);
-      if (page.kind === "match") placeMatch(data as MatchInsight, me || signedInNickname());
-      else placeProfile(data as ProfileInsight);
+      if (page.kind === "match") placeMatch(data as MatchInsight, me || signedInNickname(), prefs());
+      else placeProfile(data as ProfileInsight, prefs());
     }
 
     const schedule = () => {

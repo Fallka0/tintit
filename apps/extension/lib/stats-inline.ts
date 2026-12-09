@@ -1,5 +1,6 @@
 import type { MatchInsight, PlayerInsight, ProfileInsight, RecentMatch } from "./insights-types";
 import { byDaypart, regulars, vetoRows } from "./stats-calc";
+import { MODULES, PAGE_LABEL, shown, type Hidden } from "./stats-modules";
 
 /**
  * Tintit's stats, drawn inside FACEIT's own page ("quiet" design): one line
@@ -58,6 +59,17 @@ export const CSS = `
 .${MARK} .vr.bad .vbar i { background: ${C.loss}; }
 .${MARK} .vr.even .vword { color: ${C.text}; }
 .${MARK} .vr.none .vword { color: ${C.muted}; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.${MARK}.bar { position: relative; display: flex; align-items: center; justify-content: space-between; margin: 12px 0 8px; font-size: 12px; }
+.${MARK}.bar .cust { all: unset; cursor: pointer; color: ${C.muted}; font-size: 12px; padding: 2px 6px; border-radius: 4px; }
+.${MARK}.bar .cust:hover, .${MARK}.bar .cust[aria-expanded="true"] { color: ${C.text}; background: ${C.border}; }
+.${MARK}.bar .cust:focus-visible { outline: 2px solid ${C.text}; }
+.${MARK}.bar .panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 8px; min-width: 240px; padding: 12px 14px; background: ${C.surface}; border: 1px solid ${C.border}; border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.${MARK}.bar .panel[hidden] { display: none; }
+.${MARK}.bar .opt { display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13px; color: ${C.text}; }
+.${MARK}.bar .opt input { margin: 0; accent-color: ${C.text}; }
+.${MARK}.bar .link { all: unset; cursor: pointer; color: ${C.loss}; font-size: 12px; margin-top: 4px; }
+.${MARK}.box { display: block; }
+.${MARK}.box > .${MARK}.bar:first-child { margin-top: 0; }
 .${MARK}.history { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 12px; }
 .${MARK} .hrow { display: grid; grid-template-columns: 1fr 1fr 76px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid ${C.border}; font-size: 13px; }
 .${MARK} .hrow > span:last-child { text-align: right; white-space: nowrap; }
@@ -193,7 +205,10 @@ export function playerLine(p: PlayerInsight, map: string | null): HTMLElement {
 }
 
 /** Team-against-team numbers for the middle column. */
-export function headToHead(data: MatchInsight, mine: number | null = null): HTMLElement {
+export function headToHead(data: MatchInsight, mine: number | null = null, hidden: Hidden = new Set()): HTMLElement | null {
+  const showH2h = shown(hidden, "match.h2h");
+  const showMaps = shown(hidden, "match.maps");
+  if (!showH2h && !showMaps) return null;
   const map = data.maps[0] ?? null;
   const team = (i: number) => {
     const ps = data.teams[i]?.players ?? [];
@@ -214,17 +229,24 @@ export function headToHead(data: MatchInsight, mine: number | null = null): HTML
   };
   const a = team(0);
   const b = team(1);
-  const box = h("div", `${MARK} h2h`, h("div", "cap", "Head to head"));
+  const box = h("div", `${MARK} h2h`);
+  if (showH2h) box.append(h("div", "cap", "Head to head"));
   const row = (label: string, x: number | null, y: number | null, d: number, suffix = "") => {
     const better = x !== null && y !== null ? (x > y ? 0 : y > x ? 1 : -1) : -1;
     box.append(
       h("div", "row", h("span", better === 1 ? "dim" : "", x === null ? "–" : `${x.toFixed(d)}${suffix}`), h("em", "", label), h("span", better === 0 ? "dim" : "", y === null ? "–" : `${y.toFixed(d)}${suffix}`)),
     );
   };
-  row("avg Elo", a.elo, b.elo, 0);
-  if (map) row(`${map} win rate`, a.map, b.map, 1, "%");
-  row("avg K/D", a.kd, b.kd, 2);
-  box.append(veto(data, mine));
+  if (showH2h) {
+    row("avg Elo", a.elo, b.elo, 0);
+    if (map) row(`${map} win rate`, a.map, b.map, 1, "%");
+    row("avg K/D", a.kd, b.kd, 2);
+  }
+  if (showMaps) {
+    const v = veto(data, mine);
+    if (!showH2h) v.style.marginTop = "0";
+    box.append(v);
+  }
   return box;
 }
 
@@ -276,7 +298,7 @@ function veto(data: MatchInsight, mine: number | null): HTMLElement {
 }
 
 /** The two profile cards (P3a). */
-export function profileCards(p: PlayerInsight): HTMLElement {
+export function profileCards(p: PlayerInsight, hidden: Hidden = new Set()): HTMLElement | null {
   const f = p.form;
   const played = f?.played ?? 0;
   const stat = (label: string, value: string, cls = "") => h("div", "", h("div", "cap", label), h("b", cls, value));
@@ -313,8 +335,10 @@ export function profileCards(p: PlayerInsight): HTMLElement {
     );
   }
   const right = h("div", "card", p.maps.length ? table : h("p", "m", "No CS2 matches on FACEIT yet."));
-  const section = h("section", `${MARK} profile`, left, right);
-  section.setAttribute("aria-label", "Tintit stats");
+  const cards = [shown(hidden, "profile.overview") ? left : null, shown(hidden, "profile.maps") ? right : null].filter((c): c is HTMLElement => c !== null);
+  if (!cards.length) return null;
+  const section = h("section", `${MARK} profile`, ...cards);
+  if (cards.length === 1) section.style.gridTemplateColumns = "1fr";
   return section;
 }
 
@@ -352,7 +376,7 @@ function eloLine(log: Record<string, number>, width = 300, height = 56) {
 }
 
 /** Third row on profiles: time of day, with and without regulars, and (own profile) Elo over time. */
-export function historyCards(p: ProfileInsight): HTMLElement | null {
+export function historyCards(p: ProfileInsight, hidden: Hidden = new Set()): HTMLElement | null {
   const ms = p.history?.matches ?? [];
   if (ms.length < 5) return null;
   const day = h("div", "card", h("div", "head", h("span", "cap", "Time of day"), h("span", "cap", `last ${ms.length}`)));
@@ -365,8 +389,10 @@ export function historyCards(p: ProfileInsight): HTMLElement | null {
   for (const r of regs.list.slice(0, 4)) mates.append(rateRow(r.name, r));
   if (!regs.list.length) mates.append(h("p", "note", "No regular teammates in these matches."));
 
-  const cards = [day, mates];
-  if (p.eloLog) {
+  const cards: HTMLElement[] = [];
+  if (shown(hidden, "profile.time")) cards.push(day);
+  if (shown(hidden, "profile.mates")) cards.push(mates);
+  if (p.eloLog && shown(hidden, "profile.elo")) {
     const days = Object.keys(p.eloLog).sort();
     const elo = h("div", "card", h("div", "head", h("span", "cap", "Your Elo"), h("span", "cap", days.length > 1 ? `since ${days[0]}` : "")));
     if (days.length > 1) {
@@ -379,7 +405,59 @@ export function historyCards(p: ProfileInsight): HTMLElement | null {
     }
     cards.push(elo);
   }
+  if (!cards.length) return null;
   const section = h("section", `${MARK} history`, ...cards);
   section.style.gridTemplateColumns = `repeat(${cards.length}, 1fr)`;
   return section;
+}
+
+/** Kept across re-renders so the panel stays open while you tick boxes. */
+let panelOpen = false;
+
+/**
+ * A slim "Tintit" bar with a Customize button. The panel lists this page's
+ * modules; ticking one saves at once and the stats are redrawn. The bar stays
+ * even when everything is off, so it can always be switched back on.
+ */
+export function customizeBar(page: "match" | "profile", hidden: Hidden, save: (hidden: string[]) => void, hideAll: () => void): HTMLElement {
+  const mods = MODULES.filter((m) => m.page === page);
+  const off = mods.filter((m) => hidden.has(m.id)).length;
+  const button = h("button", "cust", "Customize");
+  button.setAttribute("type", "button");
+  button.setAttribute("aria-expanded", String(panelOpen));
+  const label = off === mods.length ? "Tintit stats are hidden here" : off ? `Tintit · ${off} hidden` : "Tintit";
+  const bar = h("div", `${MARK} bar`, h("span", "cap", label), button);
+
+  const panel = h("div", "panel");
+  panel.hidden = !panelOpen;
+  panel.append(h("div", "cap", `Show on ${PAGE_LABEL[page].toLowerCase()}`));
+  for (const m of mods) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !hidden.has(m.id);
+    box.addEventListener("change", () => {
+      const next = new Set(hidden);
+      if (box.checked) next.delete(m.id);
+      else next.add(m.id);
+      save([...next]);
+    });
+    const row = h("label", "opt", box, h("span", "", m.label));
+    panel.append(row);
+  }
+  const all = h("button", "link", "Turn off all Tintit stats");
+  all.setAttribute("type", "button");
+  all.title = "Switch them back on in the Tintit popup.";
+  all.addEventListener("click", () => {
+    panelOpen = false;
+    hideAll();
+  });
+  panel.append(all);
+
+  button.addEventListener("click", () => {
+    panelOpen = !panelOpen;
+    panel.hidden = !panelOpen;
+    button.setAttribute("aria-expanded", String(panelOpen));
+  });
+  bar.append(panel);
+  return bar;
 }

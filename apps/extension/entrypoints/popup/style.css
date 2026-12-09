@@ -54,3 +54,6 @@ button.star { width: auto; padding: 8px 4px 8px 6px; color: #5b6271; font-size: 
 button.star.on { color: #f2b84b; }
 button.star:hover { color: #f2b84b; background: none; }
 li.divider { height: 1px; background: var(--line); margin: 4px 8px; }
+.mods { margin: 2px 0 6px 22px; }
+.mods summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.mods .mod-head { margin: 8px 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }

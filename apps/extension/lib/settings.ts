@@ -39,3 +39,6 @@ export const themeImages = storage.defineItem<Record<string, string>>("local:the
 
 /** Theme ids the user starred; they're listed first in the popup. */
 export const favoriteThemes = storage.defineItem<string[]>("local:favoriteThemes", { fallback: [] });
+
+/** Stats modules the user switched off (ids from lib/stats-modules.ts). */
+export const hiddenStats = storage.defineItem<string[]>("local:hiddenStats", { fallback: [] });
