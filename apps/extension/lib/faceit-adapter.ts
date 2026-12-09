@@ -1,4 +1,4 @@
-import { cssVar, FONT_FAMILY, luminance, type FontId, type Theme, type ThemeStyle } from "@tintit/themes";
+import { backdropDefaults, BLUR_MAX, cssVar, DIM_MAX, FONT_FAMILY, luminance, type FontId, type Theme, type ThemeStyle } from "@tintit/themes";
 
 /**
  * Maps Tintit tokens onto FACEIT.
@@ -115,6 +115,8 @@ const FLOATING = [
   '[class*="_floater"]', '[class*="Popover"]', '[class*="Dropdown__"]', '[class*="Tooltip__Content"]',
 ].join(", ");
 
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
+
 /** Per-layer opacity (level-0 … level-4) for each style when a backdrop is shown. */
 const SEE_THROUGH: Record<ThemeStyle, number[]> = {
   glass: [38, 30, 48, 58, 70],
@@ -129,10 +131,12 @@ const SEE_THROUGH: Record<ThemeStyle, number[]> = {
  * token with a fallback like `inherit` drops some FACEIT pages (e.g. the login
  * screens) to the browser's default serif.
  */
-export function faceitCss(theme?: Theme, asset?: AssetUrl): string {
+export function faceitCss(theme?: Theme, asset?: AssetUrl, image?: string | null): string {
   const light = theme ? luminance(theme.colors.bg) > 0.4 : false;
   const style: ThemeStyle = theme?.style ?? "flat";
-  const backdrop = Boolean(theme?.background && asset) || style === "gradient";
+  // An uploaded image (data URL, kept in the browser) replaces the bundled photo.
+  const photo = image ? image : theme?.background && asset ? asset(`bg/${theme.background}.webp`) : null;
+  const backdrop = Boolean(photo) || style === "gradient";
   const tokens = faceitTokens({ light, alpha: backdrop ? SEE_THROUGH[style] : undefined });
 
   const entries = Object.entries(tokens);
@@ -173,12 +177,16 @@ export function faceitCss(theme?: Theme, asset?: AssetUrl): string {
       layers.push(`radial-gradient(60% 50% at 100% 110%, ${mix(v("accent"), 16)}, transparent 70%)`);
     }
     // A wash of the theme background keeps text readable over any photo.
-    const wash = style === "glass" ? 34 : style === "gradient" ? 80 : 86;
+    const defaults = backdropDefaults(style);
+    const wash = clamp(theme.dim ?? defaults.dim, 0, DIM_MAX);
+    const blur = clamp(theme.blur ?? defaults.blur, 0, BLUR_MAX);
     layers.push(`linear-gradient(${mix(v("bg"), wash)}, ${mix(v("bg"), wash)})`);
-    if (theme.background && asset) layers.push(`url("${asset(`bg/${theme.background}.webp`)}") center / cover no-repeat`);
-    const blur = style === "glass" ? "blur(22px) saturate(1.2)" : "none";
+    if (photo) layers.push(`url("${photo.replace(/["\\\n]/g, "")}") center / cover no-repeat`);
+    // Blurring pulls in the edges, so the layer reaches past the viewport.
+    const filter = photo && blur > 0 ? `blur(${blur}px) saturate(1.2)` : "none";
+    const inset = filter === "none" ? 0 : -Math.ceil(blur * 2.75);
     out.push(
-      `html::before { content: ""; position: fixed; inset: ${style === "glass" ? "-60px" : "0"}; z-index: -1; pointer-events: none; background: ${layers.join(", ")}; filter: ${blur}; }`,
+      `html::before { content: ""; position: fixed; inset: ${inset}px; z-index: -1; pointer-events: none; background: ${layers.join(", ")}; filter: ${filter}; }`,
     );
   }
   return out.join("\n");

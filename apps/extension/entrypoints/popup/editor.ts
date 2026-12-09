@@ -1,5 +1,10 @@
 import { BACKGROUNDS, FONTS, contrastChecks, deriveColors, validateTheme, type Theme } from "@tintit/themes";
-import { activeThemeId, importedThemes, myNickname } from "@/lib/settings";
+import { activeThemeId, importedThemes, myNickname, themeImages } from "@/lib/settings";
+import { IS_FIREFOX } from "@/lib/usage";
+import { backdropSliders, shrinkImage } from "./backdrop";
+
+const OWN = "__own";
+const UPLOAD = "__upload";
 
 const API = "https://tintit-api.planary.workers.dev";
 
@@ -40,7 +45,11 @@ function color(value: string) {
  * so an open FACEIT tab updates as you go. Cancel puts things back.
  */
 export async function openEditor(root: HTMLElement, existing: Theme | null, done: () => void) {
-  const before = { id: await activeThemeId.getValue(), themes: await importedThemes.getValue() };
+  const before = {
+    id: await activeThemeId.getValue(),
+    themes: await importedThemes.getValue(),
+    images: await themeImages.getValue(),
+  };
   const start: Theme = existing ?? {
     schema: 1,
     id: `my-${crypto.randomUUID().slice(0, 8)}`,
@@ -60,7 +69,23 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
   const accent = color(start.colors.accent);
   const text = color(start.colors.text);
   const style = select([["flat", "Flat"], ["glass", "Glass"], ["gradient", "Gradient"]], start.style);
-  const photo = select([["", "None"], ...BACKGROUNDS.map((b): [string, string] => [b, title(b)])], start.background ?? "");
+  let image: string | null = before.images[start.id] ?? null;
+  const photo = select(
+    [["", "None"], ...BACKGROUNDS.map((b): [string, string] => [b, title(b)]), [UPLOAD, "Upload image…"]],
+    start.background ?? "",
+  );
+  const ownOption = new Option("Your image", OWN);
+  const showOwn = () => {
+    if (!ownOption.isConnected) photo.add(ownOption, photo.options.length - 1);
+    photo.value = OWN;
+  };
+  if (image) showOwn();
+  let lastPhoto = photo.value;
+  const file = document.createElement("input");
+  file.type = "file";
+  file.accept = "image/*";
+  file.hidden = true;
+  const knobs = backdropSliders({ ...(start.blur != null ? { blur: start.blur } : {}), ...(start.dim != null ? { dim: start.dim } : {}) }, () => style.value as Theme["style"]);
   const font = select([["", "FACEIT's own"], ...FONTS.map((f): [string, string] => [f, LABEL[f] ?? f])], start.font ?? "");
   const radius = document.createElement("input");
   Object.assign(radius, { type: "range", min: "0", max: "16", value: String(start.radius) });
@@ -76,13 +101,16 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
     colors: deriveColors({ bg: bg.value, accent: accent.value, text: text.value }),
     radius: Number(radius.value),
     style: style.value as Theme["style"],
-    background: (photo.value || null) as Theme["background"],
+    background: (photo.value && photo.value !== OWN && photo.value !== UPLOAD ? photo.value : null) as Theme["background"],
+    ...knobs.get(),
     font: (font.value || null) as Theme["font"],
   });
 
   let timer = 0;
   const preview = () => {
     const t = draft();
+    knobs.el.hidden = !photo.value;
+    knobs.sync();
     checks.replaceChildren(
       ...contrastChecks(t.colors).map((c) => {
         const li = document.createElement("li");
@@ -96,6 +124,10 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
     timer = window.setTimeout(async () => {
       const themes = (await importedThemes.getValue()).filter((x) => x.id !== t.id);
       await importedThemes.setValue([...themes, t]);
+      const images = { ...(await themeImages.getValue()) };
+      if (image && photo.value === OWN) images[t.id] = image;
+      else delete images[t.id];
+      await themeImages.setValue(images).catch(() => void (status.textContent = "Not enough space for that image."));
       await activeThemeId.setValue(t.id);
     }, 120);
   };
@@ -116,6 +148,7 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
   const cancel = button("Cancel", "", async () => {
     clearTimeout(timer);
     await importedThemes.setValue(before.themes);
+    await themeImages.setValue(before.images);
     await activeThemeId.setValue(before.id);
     done();
   });
@@ -130,8 +163,9 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(result.theme),
     }).catch(() => null);
+    const note = photo.value === OWN ? " Your image stays on your computer; others get no photo." : "";
     status.textContent =
-      res?.status === 201 ? "Submitted. It shows in the gallery once it's reviewed."
+      res?.status === 201 ? `Submitted. It shows in the gallery once it's reviewed.${note}`
       : res?.status === 409 ? "Already submitted."
       : res?.status === 429 ? "Too many tries, wait a minute."
       : "Couldn't send it. Try again later.";
@@ -144,6 +178,8 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
       button("Delete", "danger", async () => {
         clearTimeout(timer);
         await importedThemes.setValue(before.themes.filter((x) => x.id !== existing.id));
+        const { [existing.id]: _gone, ...rest } = before.images;
+        await themeImages.setValue(rest);
         if ((await activeThemeId.getValue()) === existing.id || before.id === existing.id) await activeThemeId.setValue("midnight");
         done();
       }),
@@ -161,6 +197,8 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
     colors,
     field("Style", style),
     field("Photo", photo),
+    file,
+    knobs.el,
     field("Font", font),
     field("Corners", radius),
     checks,
@@ -168,8 +206,38 @@ export async function openEditor(root: HTMLElement, existing: Theme | null, done
     share,
     status,
   );
+  photo.addEventListener("change", () => {
+    if (photo.value !== UPLOAD) return void (lastPhoto = photo.value);
+    photo.value = lastPhoto;
+    // Firefox closes the popup when a file picker opens: continue in a tab.
+    if (IS_FIREFOX && !location.search.includes("tab")) {
+      void browser.tabs.create({ url: browser.runtime.getURL(`/popup.html?tab&edit=${start.id}&upload` as "/popup.html") });
+      return;
+    }
+    file.click();
+  });
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0];
+    file.value = "";
+    if (!f) return;
+    status.textContent = "Loading image…";
+    try {
+      image = await shrinkImage(f);
+      showOwn();
+      lastPhoto = OWN;
+      status.textContent = "";
+      preview();
+    } catch (e) {
+      status.textContent = e instanceof Error ? e.message : "Couldn't read that image.";
+    }
+  });
   form.addEventListener("input", preview);
   form.addEventListener("change", preview);
   root.replaceChildren(form);
   preview();
+  // Opened in a tab to pick a file (Firefox): a picker needs a click, so show the button.
+  if (location.search.includes("upload")) {
+    file.hidden = false;
+    status.textContent = "Choose your image above.";
+  }
 }

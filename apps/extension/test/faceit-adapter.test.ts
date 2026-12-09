@@ -70,3 +70,27 @@ describe("faceitCss", () => {
     expect(css).toContain("--f-surface-level-3: var(--tintit-surface);");
   });
 });
+
+describe("backdrop knobs", () => {
+  const asset = (p: string) => `chrome-extension://x/${p}`;
+  const glass = PRESETS.find((t) => t.style === "glass" && t.background)!;
+
+  it("uses the theme's own blur and dim", () => {
+    const css = faceitCss({ ...glass, blur: 8, dim: 60 }, asset);
+    expect(css).toContain("filter: blur(8px)");
+    expect(css).toContain("inset: -22px");
+    expect(css).toMatch(/var\(--tintit-bg\) 60%/);
+  });
+
+  it("turns blur off at 0 and keeps defaults when unset", () => {
+    expect(faceitCss({ ...glass, blur: 0 }, asset)).toContain("filter: none");
+    expect(faceitCss(glass, asset)).toContain("filter: blur(22px)");
+  });
+
+  it("shows an uploaded image instead of the bundled photo, even without one", () => {
+    const own = { ...glass, background: null };
+    const css = faceitCss(own, asset, "data:image/webp;base64,AAAA");
+    expect(css).toContain('url("data:image/webp;base64,AAAA")');
+    expect(css).not.toContain("/bg/");
+  });
+});

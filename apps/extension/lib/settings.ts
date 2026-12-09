@@ -28,3 +28,11 @@ export const myNickname = storage.defineItem<string>("local:myNickname", { fallb
 
 /** The user's Elo, one entry per day ("YYYY-MM-DD" → Elo), recorded when their own stats load. Local only. */
 export const eloLog = storage.defineItem<Record<string, number>>("local:eloLog", { fallback: {} });
+
+/** Blur / photo visibility the user set on a theme they can't edit (built-in or from the gallery), by theme id. */
+export const themeTweaks = storage.defineItem<Record<string, { blur?: number; dim?: number }>>("local:themeTweaks", {
+  fallback: {},
+});
+
+/** Images the user uploaded for their own themes (data URLs), by theme id. Never sent anywhere. */
+export const themeImages = storage.defineItem<Record<string, string>>("local:themeImages", { fallback: {} });

@@ -25,7 +25,7 @@ footer { padding: 8px 14px 12px; color: var(--muted); font-size: 12px; border-to
 footer p { margin: 6px 0 0; }
 footer a { color: var(--muted); }
 .usage { display: flex; gap: 6px; align-items: center; margin-bottom: 2px; color: #c9ced8; }
-li { display: flex; gap: 4px; }
+li { display: flex; flex-wrap: wrap; gap: 4px; }
 li > button:first-child { flex: 1; }
 button.edit { width: auto; color: var(--muted); font-size: 12px; }
 button.new { margin: 0 6px 8px; width: calc(100% - 12px); justify-content: center; border: 1px dashed var(--line); color: var(--muted); }
@@ -43,3 +43,10 @@ button.new { margin: 0 6px 8px; width: calc(100% - 12px); justify-content: cente
 .status { margin: 0; font-size: 12px; color: var(--muted); min-height: 1em; }
 .nick { display: grid; gap: 3px; margin-bottom: 8px; }
 .nick input { background: #181b22; color: #e8eaee; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.adjust { flex-basis: 100%; display: grid; gap: 6px; padding: 4px 8px 10px; }
+.knobs { display: grid; gap: 6px; }
+.knobs[hidden] { display: none; }
+.slider > span { display: flex; justify-content: space-between; }
+.slider output { color: #c9ced8; font-variant-numeric: tabular-nums; }
+.slider input { width: 100%; margin: 0; accent-color: var(--accent); }
+button.reset { justify-content: center; border: 1px solid var(--line); color: var(--muted); font-size: 12px; padding: 4px; }

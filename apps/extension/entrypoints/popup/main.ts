@@ -1,5 +1,6 @@
 import { PRESETS, type Theme } from "@tintit/themes";
-import { activeThemeId, enabled, importedThemes, myNickname, shareUsage, showStats } from "@/lib/settings";
+import { activeThemeId, enabled, importedThemes, myNickname, shareUsage, showStats, themeTweaks } from "@/lib/settings";
+import { backdropSliders } from "./backdrop";
 import { isOwn, openEditor } from "./editor";
 import { IS_FIREFOX, sendDailyActive } from "@/lib/usage";
 
@@ -13,7 +14,12 @@ const main = document.querySelector<HTMLElement>("main")!;
 function edit(theme: Theme | null) {
   void openEditor(main, theme, () => {
     main.replaceChildren(list, newButton);
-    void render();
+    void void render().then(async () => {
+  const id = new URLSearchParams(location.search).get("edit");
+  if (!id) return;
+  const theme = (await importedThemes.getValue()).find((t) => t.id === id);
+  if (theme && isOwn(theme)) edit(theme);
+});
   });
 }
 
@@ -58,6 +64,16 @@ function item(theme: Theme, active: boolean): HTMLLIElement {
   button.append(swatch, name);
   button.addEventListener("click", () => activeThemeId.setValue(theme.id).then(render));
   li.append(button);
+  if (!isOwn(theme) && theme.background) {
+    const adjust = document.createElement("button");
+    adjust.type = "button";
+    adjust.className = "edit";
+    adjust.textContent = "Adjust";
+    adjust.setAttribute("aria-expanded", "false");
+    adjust.setAttribute("aria-label", `Adjust ${theme.name}`);
+    adjust.addEventListener("click", () => toggleAdjust(li, adjust, theme));
+    li.append(adjust);
+  }
   if (isOwn(theme)) {
     const pen = document.createElement("button");
     pen.type = "button";
@@ -68,6 +84,46 @@ function item(theme: Theme, active: boolean): HTMLLIElement {
     li.append(pen);
   }
   return li;
+}
+
+/** Blur and photo visibility for a theme you can't edit; changes apply live. */
+async function toggleAdjust(li: HTMLLIElement, button: HTMLButtonElement, theme: Theme) {
+  const open = li.querySelector(".adjust");
+  if (open) {
+    open.remove();
+    return void button.setAttribute("aria-expanded", "false");
+  }
+  button.setAttribute("aria-expanded", "true");
+  const tweaks = await themeTweaks.getValue();
+  const knobs = backdropSliders(tweaks[theme.id] ?? {}, () => theme.style);
+  const save = async () => {
+    const all = { ...(await themeTweaks.getValue()) };
+    const k = knobs.get();
+    if (k.blur === undefined && k.dim === undefined) delete all[theme.id];
+    else all[theme.id] = k;
+    await themeTweaks.setValue(all);
+    if ((await activeThemeId.getValue()) !== theme.id) {
+      await activeThemeId.setValue(theme.id);
+      for (const b of list.querySelectorAll('[role="radio"]')) b.setAttribute("aria-checked", String(b === li.firstElementChild));
+    }
+  };
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "reset";
+  reset.textContent = "Reset";
+  reset.addEventListener("click", () => {
+    knobs.reset();
+    void save();
+  });
+  const panel = document.createElement("div");
+  panel.className = "adjust";
+  panel.append(knobs.el, reset);
+  let timer = 0;
+  panel.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(save, 80);
+  });
+  li.append(panel);
 }
 
 toggle.addEventListener("change", () => enabled.setValue(toggle.checked));
@@ -90,4 +146,9 @@ usage.addEventListener("change", async () => {
   await shareUsage.setValue(usage.checked);
   if (usage.checked) void sendDailyActive();
 });
-render();
+void render().then(async () => {
+  const id = new URLSearchParams(location.search).get("edit");
+  if (!id) return;
+  const theme = (await importedThemes.getValue()).find((t) => t.id === id);
+  if (theme && isOwn(theme)) edit(theme);
+});
