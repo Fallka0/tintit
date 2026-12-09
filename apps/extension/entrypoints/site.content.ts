@@ -6,7 +6,7 @@ import { activeThemeId, enabled } from "@/lib/settings";
  * (and which theme is active) and lets the page switch to a built-in theme.
  */
 export default defineContentScript({
-  matches: ["https://tintit-web.planary.workers.dev/*"],
+  matches: ["https://tintit.planary.ch/*"],
   runAt: "document_start",
   async main() {
     const root = document.documentElement;

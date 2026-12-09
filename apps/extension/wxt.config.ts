@@ -7,11 +7,11 @@ export default defineConfig({
     description:
       "Open-source themes for FACEIT. No ads, no tracking. Not affiliated with FACEIT.",
     permissions: ["storage", "alarms"],
-    host_permissions: ["*://*.faceit.com/*", "https://tintit-web.planary.workers.dev/*"],
+    host_permissions: ["*://*.faceit.com/*", "https://tintit.planary.ch/*"],
     web_accessible_resources: [
       { resources: ["bg/*", "fonts/*"], matches: ["*://*.faceit.com/*"] },
     ],
-    homepage_url: "https://tintit-web.planary.workers.dev",
+    homepage_url: "https://tintit.planary.ch",
     browser_specific_settings: {
       gecko: {
         id: "tintit@fallka0.github.io",

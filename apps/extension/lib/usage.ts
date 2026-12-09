@@ -12,7 +12,7 @@ import { activeThemeId, enabled, lastActiveDay, shareUsage } from "./settings";
 /** WXT sets BROWSER at build time. */
 export const IS_FIREFOX = import.meta.env.BROWSER === "firefox";
 
-export const API = "https://tintit-api.planary.workers.dev";
+export const API = "https://tintit-api.planary.ch";
 
 export type UsageEvent = "install" | "update" | "active";
 

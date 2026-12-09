@@ -5,7 +5,7 @@ import {
 import { backdropSliders, shrinkImage } from "@/lib/backdrop-ui";
 import { activeThemeId, importedThemes, myNickname, themeImages } from "@/lib/settings";
 
-const API = "https://tintit-api.planary.workers.dev";
+const API = "https://tintit-api.planary.ch";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const title = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const FONT_LABEL: Record<string, string> = {

@@ -13,7 +13,7 @@ const slides: Slide[] = themes.map((t) => ({ theme: t, image: t.background ? `/i
  */
 function count(event: "site_view" | "download" | "try", extra: Record<string, string> = {}) {
   const body = JSON.stringify({ event, ...extra });
-  navigator.sendBeacon?.("https://tintit-api.planary.workers.dev/v1/ping", new Blob([body], { type: "text/plain" }));
+  navigator.sendBeacon?.("https://tintit-api.planary.ch/v1/ping", new Blob([body], { type: "text/plain" }));
 }
 
 const CHROME_ZIP = "https://github.com/Fallka0/tintit/releases/latest/download/tintit-chrome.zip";

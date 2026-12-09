@@ -6,7 +6,7 @@
   "observability": { "enabled": true },
   "vars": {
     // Comma-separated origins allowed to call the API from a web page.
-    "ALLOWED_ORIGINS": "https://tintit-web.planary.workers.dev"
+    "ALLOWED_ORIGINS": "https://tintit.planary.ch,https://tintit-web.planary.workers.dev"
   },
   // Per-IP limits (counted per Cloudflare location). FACEIT lookups use our FACEIT
   // key's quota, so they're the tightest; a match room is ten players at once.
@@ -15,6 +15,10 @@
     { "name": "RL_MATCH", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
     { "name": "RL_WRITE", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
   ],
+  // The old tintit-api.planary.workers.dev address stays on for installed older versions.
+  // Keep the workers.dev address on: installed older versions still use it.
+  "workers_dev": true,
+  "routes": [{ "pattern": "tintit-api.planary.ch", "custom_domain": true }],
   "d1_databases": [
     {
       "binding": "DB",
