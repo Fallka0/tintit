@@ -1,5 +1,6 @@
-import type { MatchInsight, PlayerInsight } from "./insights-types";
-import { MARK, headToHead, playerLine, profileCards } from "./stats-inline";
+import type { MatchInsight, ProfileInsight } from "./insights-types";
+import { myTeam } from "./stats-calc";
+import { MARK, headToHead, historyCards, playerLine, profileCards } from "./stats-inline";
 import { pairPlayers } from "./stats-match";
 
 // FACEIT's styled-components keep these name prefixes across builds (the hashes change).
@@ -10,7 +11,7 @@ const SEL = {
 };
 
 /** Puts (or keeps) a line under each player and the head-to-head box. Safe to call repeatedly. */
-export function placeMatch(m: MatchInsight) {
+export function placeMatch(m: MatchInsight, me = "") {
   const names = [...document.querySelectorAll<HTMLElement>(SEL.name)].filter((el) => el.closest(SEL.names));
   if (names.length < 2) return;
   const map = m.maps[0] ?? null;
@@ -34,11 +35,15 @@ export function placeMatch(m: MatchInsight) {
   if (!grid) return;
   const cols = [...grid.children].filter((c) => !c.contains(a) && !c.contains(b));
   const middle = cols.find((c) => (c as HTMLElement).offsetWidth > 150) as HTMLElement | undefined;
-  middle?.append(headToHead(m));
+  middle?.append(headToHead(m, myTeam(m, me)));
 }
 
 /** Puts the two cards at the top of the profile's main column. */
-export function placeProfile(p: PlayerInsight) {
+export function placeProfile(p: ProfileInsight) {
   if (document.querySelector(`.${MARK}.profile`)) return;
-  document.querySelector<HTMLElement>(SEL.profileStack)?.prepend(profileCards(p));
+  const stack = document.querySelector<HTMLElement>(SEL.profileStack);
+  if (!stack) return;
+  const extra = historyCards(p);
+  if (extra) stack.prepend(extra);
+  stack.prepend(profileCards(p));
 }

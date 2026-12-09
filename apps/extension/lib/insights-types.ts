@@ -47,7 +47,22 @@ export interface MatchInsight {
   id: string;
   status: string | null;
   maps: string[];
+  /** Maps up for the vote. */
+  pool?: string[];
   teams: { name: string | null; players: PlayerInsight[] }[];
+}
+
+export interface HistoryMatch {
+  at: number;
+  win: boolean;
+  mates: string[];
+}
+
+/** What a profile shows: the player, their last 100 matches, and (own profile only) the Elo record. */
+export interface ProfileInsight extends PlayerInsight {
+  history: { matches: HistoryMatch[]; names: Record<string, string> } | null;
+  /** Set only on the user's own profile. */
+  eloLog?: Record<string, number>;
 }
 
 export type InsightRequest =

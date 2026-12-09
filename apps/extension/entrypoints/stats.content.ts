@@ -1,6 +1,6 @@
-import type { InsightRequest, MatchInsight, Page, PlayerInsight } from "@/lib/insights-types";
+import type { InsightRequest, MatchInsight, Page, ProfileInsight } from "@/lib/insights-types";
 import { pageFromPath } from "@/lib/insights-types";
-import { showStats } from "@/lib/settings";
+import { myNickname, showStats } from "@/lib/settings";
 import { CSS, MARK } from "@/lib/stats-inline";
 import { placeMatch, placeProfile } from "@/lib/stats-place";
 
@@ -16,8 +16,14 @@ export default defineContentScript({
   runAt: "document_idle",
   async main() {
     let enabled = await showStats.getValue();
+    let me = await myNickname.getValue();
+    myNickname.watch((v) => {
+      me = v;
+      clear();
+      schedule();
+    });
     let key = "";
-    let data: MatchInsight | PlayerInsight | null = null;
+    let data: MatchInsight | ProfileInsight | null = null;
     let scheduled = false;
 
     const style = document.createElement("style");
@@ -31,8 +37,8 @@ export default defineContentScript({
       const page = enabled ? pageFromPath(location.pathname) : null;
       if (!page || !data) return;
       if (!style.isConnected) document.head.append(style);
-      if (page.kind === "match") placeMatch(data as MatchInsight);
-      else placeProfile(data as PlayerInsight);
+      if (page.kind === "match") placeMatch(data as MatchInsight, me);
+      else placeProfile(data as ProfileInsight);
     }
 
     const schedule = () => {
@@ -45,7 +51,7 @@ export default defineContentScript({
     async function load(page: NonNullable<Page>, k: string) {
       const req: InsightRequest =
         page.kind === "match" ? { type: "tintit:insights", kind: "match", id: page.id } : { type: "tintit:insights", kind: "profile", nickname: page.nickname };
-      const res = (await browser.runtime.sendMessage(req).catch(() => null)) as (MatchInsight | PlayerInsight) & { error?: string } | null;
+      const res = (await browser.runtime.sendMessage(req).catch(() => null)) as (MatchInsight | ProfileInsight) & { error?: string } | null;
       if (k !== key) return; // navigated away meanwhile
       data = res && !res.error ? res : null;
       schedule();

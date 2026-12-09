@@ -22,3 +22,9 @@ export const lastActiveDay = storage.defineItem<string>("local:lastActiveDay", {
 
 /** Whether the player-stats panel shows on match rooms and profiles. */
 export const showStats = storage.defineItem<boolean>("local:showStats", { fallback: true });
+
+/** The user's own FACEIT nickname (optional): marks "your" team and keeps your Elo record. */
+export const myNickname = storage.defineItem<string>("local:myNickname", { fallback: "" });
+
+/** The user's Elo, one entry per day ("YYYY-MM-DD" → Elo), recorded when their own stats load. Local only. */
+export const eloLog = storage.defineItem<Record<string, number>>("local:eloLog", { fallback: {} });

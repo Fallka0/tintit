@@ -1,4 +1,5 @@
-import type { MatchInsight, PlayerInsight, RecentMatch } from "./insights-types";
+import type { MatchInsight, PlayerInsight, ProfileInsight, RecentMatch } from "./insights-types";
+import { byDaypart, regulars, vetoRows } from "./stats-calc";
 
 /**
  * Tintit's stats, drawn inside FACEIT's own page ("quiet" design): one line
@@ -40,6 +41,16 @@ export const CSS = `
 .${MARK}.h2h .row span:last-child { text-align: right; }
 .${MARK}.h2h .row em { font-style: normal; font-size: 12px; color: ${C.muted}; }
 .${MARK}.h2h .dim { color: ${C.muted}; }
+.${MARK} .veto { margin-top: 12px; }
+.${MARK} .vh { display: flex; justify-content: space-between; padding-bottom: 6px; }
+.${MARK} .vr { display: grid; grid-template-columns: 1fr auto 96px; gap: 10px; padding: 6px 0; border-top: 1px solid ${C.border}; font-size: 13px; }
+.${MARK} .vr span:last-child { text-align: right; font-size: 12px; }
+.${MARK} .vr.on span:first-child::after { content: " · played"; color: ${C.muted}; font-size: 11px; }
+.${MARK}.history { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+.${MARK} .hrow { display: grid; grid-template-columns: 1fr 1fr 76px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid ${C.border}; font-size: 13px; }
+.${MARK} .hrow > span:last-child { text-align: right; white-space: nowrap; }
+.${MARK} .hrow .bar { height: 2px; background: ${C.border}; } .${MARK} .hrow .bar i { display: block; height: 2px; background: ${C.text}; opacity: .7; }
+.${MARK} .note { color: ${C.muted}; font-size: 12px; margin: 10px 0 0; }
 .${MARK}.profile { display: grid; grid-template-columns: minmax(300px, 360px) 1fr; gap: 12px; }
 .${MARK} .card { background: ${C.surface}; border-radius: 4px; padding: 18px 20px; min-width: 0; }
 .${MARK} .head { display: flex; justify-content: space-between; align-items: center; }
@@ -170,7 +181,7 @@ export function playerLine(p: PlayerInsight, map: string | null): HTMLElement {
 }
 
 /** Team-against-team numbers for the middle column. */
-export function headToHead(data: MatchInsight): HTMLElement {
+export function headToHead(data: MatchInsight, mine: number | null = null): HTMLElement {
   const map = data.maps[0] ?? null;
   const team = (i: number) => {
     const ps = data.teams[i]?.players ?? [];
@@ -201,7 +212,35 @@ export function headToHead(data: MatchInsight): HTMLElement {
   row("avg Elo", a.elo, b.elo, 0);
   if (map) row(`${map} win rate`, a.map, b.map, 1, "%");
   row("avg K/D", a.kd, b.kd, 2);
+  box.append(veto(data, mine));
   return box;
+}
+
+/**
+ * The map pool, each map with both teams' combined win rate there and who it
+ * favours. With the user's team known it says "you"/"them"; best for the user first.
+ */
+function veto(data: MatchInsight, mine: number | null): HTMLElement {
+  // Columns stay in team order (like the rows above); "you"/"them" are just labels.
+  const sign = mine === 1 ? -1 : 1;
+  const rows = vetoRows(data).sort((x, y) => sign * ((y.edge ?? -999 * sign) - (x.edge ?? -999 * sign)));
+  const picked = data.maps[0] ?? null;
+  const names =
+    mine === null ? [data.teams[0]?.name ?? "Team 1", data.teams[1]?.name ?? "Team 2"]
+    : mine === 0 ? ["You", "Them"] : ["Them", "You"];
+  const wrap = h("div", "veto", h("div", "cap vh", h("span", "", picked ? "Map pool" : "Map vote"), h("span", "", `${names[0]} · ${names[1]}`)));
+  for (const r of rows) {
+    const pct = (t: { winRate: number | null }) => (t.winRate === null ? "–" : `${Math.round(t.winRate)}%`);
+    const even = r.edge !== null && Math.abs(r.edge) < 3;
+    const side = r.edge === null || even ? null : r.edge > 0 ? 0 : 1;
+    const edge = r.edge === null ? "too few matches" : even ? "even" : `+${Math.round(Math.abs(r.edge))} ${names[side!]!.toLowerCase()}`;
+    // Colour only says good or bad for the user, so without a known team it stays neutral.
+    const cls = side === null ? "m" : mine === null ? "" : side === mine ? "w" : "l";
+    const line = h("div", `vr${r.map === picked ? " on" : ""}`, h("span", "", r.map), h("span", "m", `${pct(r.a)} · ${pct(r.b)}`), h("span", cls, edge));
+    line.title = `${names[0]}: ${pct(r.a)} over ${r.a.matches} matches · ${names[1]}: ${pct(r.b)} over ${r.b.matches} matches (all five players together)`;
+    wrap.append(line);
+  }
+  return wrap;
 }
 
 /** The two profile cards (P3a). */
@@ -244,5 +283,71 @@ export function profileCards(p: PlayerInsight): HTMLElement {
   const right = h("div", "card", p.maps.length ? table : h("p", "m", "No CS2 matches on FACEIT yet."));
   const section = h("section", `${MARK} profile`, left, right);
   section.setAttribute("aria-label", "Tintit stats");
+  return section;
+}
+
+const pctOf = (r: { wins: number; played: number }) => (r.played ? Math.round((r.wins / r.played) * 100) : null);
+
+function rateRow(label: string, r: { wins: number; played: number }) {
+  const p = pctOf(r);
+  const bar = h("div", "bar");
+  const fill = h("i", "");
+  fill.style.width = `${p ?? 0}%`;
+  bar.append(fill);
+  return h("div", "hrow", h("span", "", label), bar, p === null ? h("span", "m", "–") : h("span", "", `${p}% `, h("span", "m", `(${r.played})`)));
+}
+
+/** Elo per recorded day as a thin line (own profile only). */
+function eloLine(log: Record<string, number>, width = 300, height = 56) {
+  const days = Object.keys(log).sort();
+  const pts = days.map((d) => log[d]!);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("width", "100%");
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("preserveAspectRatio", "none");
+  const lo = Math.min(...pts) - 5;
+  const hi = Math.max(...pts) + 5;
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", pts.map((e, i) => `${i ? "L" : "M"}${((i * width) / Math.max(1, pts.length - 1)).toFixed(1)},${(height - 4 - ((e - lo) / (hi - lo)) * (height - 8)).toFixed(1)}`).join(" "));
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", C.text);
+  path.setAttribute("stroke-width", "1.5");
+  path.setAttribute("vector-effect", "non-scaling-stroke");
+  svg.append(path);
+  return svg;
+}
+
+/** Third row on profiles: time of day, with and without regulars, and (own profile) Elo over time. */
+export function historyCards(p: ProfileInsight): HTMLElement | null {
+  const ms = p.history?.matches ?? [];
+  if (ms.length < 5) return null;
+  const day = h("div", "card", h("div", "head", h("span", "cap", "Time of day"), h("span", "cap", `last ${ms.length}`)));
+  for (const d of byDaypart(ms)) day.append(rateRow(d.label, d));
+  day.append(h("p", "note", "Your local time."));
+
+  const regs = regulars(ms, p.history!.names);
+  const mates = h("div", "card", h("div", "head", h("span", "cap", "Teammates"), h("span", "cap", "3+ matches together")));
+  mates.append(rateRow("With regulars", regs.with), rateRow("Without", regs.without));
+  for (const r of regs.list.slice(0, 4)) mates.append(rateRow(r.name, r));
+  if (!regs.list.length) mates.append(h("p", "note", "No regular teammates in these matches."));
+
+  const cards = [day, mates];
+  if (p.eloLog) {
+    const days = Object.keys(p.eloLog).sort();
+    const elo = h("div", "card", h("div", "head", h("span", "cap", "Your Elo"), h("span", "cap", days.length > 1 ? `since ${days[0]}` : "")));
+    if (days.length > 1) {
+      const first = p.eloLog[days[0]!]!;
+      const last = p.eloLog[days.at(-1)!]!;
+      const diff = last - first;
+      elo.append(h("div", "elo", h("b", "", String(last)), h("span", diff > 0 ? "w" : diff < 0 ? "l" : "m", `${diff > 0 ? "+" : ""}${diff}`)), eloLine(p.eloLog));
+    } else {
+      elo.append(h("p", "note", "FACEIT doesn't share past Elo, so Tintit writes yours down once a day from today. The line starts tomorrow."));
+    }
+    cards.push(elo);
+  }
+  const section = h("section", `${MARK} history`, ...cards);
+  section.style.gridTemplateColumns = `repeat(${cards.length}, 1fr)`;
   return section;
 }
