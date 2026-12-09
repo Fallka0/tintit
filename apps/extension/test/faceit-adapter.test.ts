@@ -57,6 +57,13 @@ describe("faceitCss", () => {
     expect(css).toMatch(/--f-surface-level-3: color-mix\(in srgb, var\(--tintit-surface\) \d+%, transparent\)/);
   });
 
+  it("makes surfaces solid again inside overlays on see-through themes", () => {
+    const css = faceitCss(arctic, asset);
+    const dialog = css.slice(css.indexOf('[role="dialog"]'));
+    expect(dialog).toContain("--f-surface-level-3: var(--tintit-surface);");
+    expect(dialog).toContain("--f-common-overlay: var(--tintit-bg);");
+  });
+
   it("keeps flat themes without a backdrop solid", () => {
     const css = faceitCss(contrast, asset);
     expect(css).not.toContain("html::before");

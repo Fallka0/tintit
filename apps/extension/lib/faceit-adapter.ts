@@ -106,6 +106,15 @@ const FONT_FILES: Record<FontId, [string, string][]> = {
   "zen-maru-gothic": [["zen-maru-gothic-500", "100 500"], ["zen-maru-gothic-700", "600 900"]],
 };
 
+/**
+ * Things that float above the page: overlays, popovers, menus, tooltips and
+ * FACEIT's floating widgets (voice, chat). They get solid surfaces.
+ */
+const FLOATING = [
+  '[role="dialog"]', '[role="menu"]', '[role="listbox"]', '[role="tooltip"]',
+  '[class*="_floater"]', '[class*="Popover"]', '[class*="Dropdown__"]', '[class*="Tooltip__Content"]',
+].join(", ");
+
 /** Per-layer opacity (level-0 … level-4) for each style when a backdrop is shown. */
 const SEE_THROUGH: Record<ThemeStyle, number[]> = {
   glass: [38, 30, 48, 58, 70],
@@ -145,6 +154,16 @@ export function faceitCss(theme?: Theme, asset?: AssetUrl): string {
     const family = FONT_FAMILY[theme.font];
     out.unshift(...FONT_FILES[theme.font].map(([file, weight]) =>
       `@font-face { font-family: "${family}"; src: url("${asset(`fonts/${file}.woff2`)}") format("woff2"); font-weight: ${weight}; font-display: swap; }`));
+  }
+
+  // Overlays (a profile opened over another page, popovers) sit on top of the
+  // page: with see-through surfaces the page below would show through them.
+  // Inside a dialog the surfaces are solid again, and so is its own backdrop.
+  if (backdrop) {
+    const solid = faceitTokens({ light });
+    const keep = Object.entries(solid).filter(([name]) => name.startsWith("surface-level-"));
+    keep.push(["common-overlay", solid["surface-level-1"]!]);
+    out.push(`${FLOATING} {\n${keep.map(([name, value]) => `  --f-${name}: ${value};`).join("\n")}\n}`);
   }
 
   if (backdrop && theme) {
