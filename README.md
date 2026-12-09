@@ -11,7 +11,7 @@ Open-source themes for FACEIT. Free, no ads, no tracking.
 | `apps/extension` | The browser extension (Chrome + Firefox) built with [WXT](https://wxt.dev) |
 | `packages/themes` | Theme schema, validation, presets, shared by the extension and the API |
 | `workers/api` | Cloudflare Worker: theme gallery (D1) and a cached FACEIT Data API proxy |
-| `apps/web` | Landing page and privacy policy (Cloudflare Pages) |
+| `apps/web` | Landing page and privacy policy (Cloudflare Workers static assets) |
 
 ## How theming works
 
