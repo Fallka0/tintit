@@ -1,11 +1,28 @@
 import { PRESETS, type Theme } from "@tintit/themes";
-import { activeThemeId, enabled, importedThemes, shareUsage, showStats } from "@/lib/settings";
+import { activeThemeId, enabled, importedThemes, myNickname, shareUsage, showStats } from "@/lib/settings";
+import { isOwn, openEditor } from "./editor";
 import { IS_FIREFOX, sendDailyActive } from "@/lib/usage";
 
 const list = document.querySelector<HTMLUListElement>("#themes")!;
 const toggle = document.querySelector<HTMLInputElement>("#enabled")!;
 const usage = document.querySelector<HTMLInputElement>("#share-usage")!;
 const stats = document.querySelector<HTMLInputElement>("#show-stats")!;
+const nick = document.querySelector<HTMLInputElement>("#nickname")!;
+const main = document.querySelector<HTMLElement>("main")!;
+
+function edit(theme: Theme | null) {
+  void openEditor(main, theme, () => {
+    main.replaceChildren(list, newButton);
+    void render();
+  });
+}
+
+const newButton = document.createElement("button");
+newButton.type = "button";
+newButton.className = "new";
+newButton.textContent = "+ Make your own";
+newButton.addEventListener("click", () => edit(null));
+main.append(newButton);
 
 async function render() {
   const [isEnabled, activeId, imported] = await Promise.all([
@@ -16,6 +33,7 @@ async function render() {
   toggle.checked = isEnabled;
   usage.checked = await usageOn();
   stats.checked = await showStats.getValue();
+  nick.value = await myNickname.getValue();
   list.replaceChildren(...[...PRESETS, ...imported].map((t) => item(t, t.id === activeId)));
 }
 
@@ -40,11 +58,21 @@ function item(theme: Theme, active: boolean): HTMLLIElement {
   button.append(swatch, name);
   button.addEventListener("click", () => activeThemeId.setValue(theme.id).then(render));
   li.append(button);
+  if (isOwn(theme)) {
+    const pen = document.createElement("button");
+    pen.type = "button";
+    pen.className = "edit";
+    pen.textContent = "Edit";
+    pen.setAttribute("aria-label", `Edit ${theme.name}`);
+    pen.addEventListener("click", () => edit(theme));
+    li.append(pen);
+  }
   return li;
 }
 
 toggle.addEventListener("change", () => enabled.setValue(toggle.checked));
 stats.addEventListener("change", () => showStats.setValue(stats.checked));
+nick.addEventListener("change", () => myNickname.setValue(nick.value.trim()));
 
 /** Firefox keeps the consent itself; elsewhere it's the stored switch. */
 async function usageOn(): Promise<boolean> {
