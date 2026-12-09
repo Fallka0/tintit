@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc -p .",
     "db:migrate:local": "wrangler d1 migrations apply tintit --local",
-    "db:migrate:remote": "wrangler d1 migrations apply tintit --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply tintit --remote",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tintit/themes": "workspace:*",
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261207.1",
     "typescript": "^5.9.3",
-    "wrangler": "^4.172.1"
+    "wrangler": "^4.172.1",
+    "vitest": "^5.1.2"
   }
 }

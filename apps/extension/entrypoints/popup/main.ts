@@ -1,8 +1,10 @@
 import { PRESETS, type Theme } from "@tintit/themes";
-import { activeThemeId, enabled, importedThemes } from "@/lib/settings";
+import { activeThemeId, enabled, importedThemes, shareUsage } from "@/lib/settings";
+import { IS_FIREFOX, sendDailyActive } from "@/lib/usage";
 
 const list = document.querySelector<HTMLUListElement>("#themes")!;
 const toggle = document.querySelector<HTMLInputElement>("#enabled")!;
+const usage = document.querySelector<HTMLInputElement>("#share-usage")!;
 
 async function render() {
   const [isEnabled, activeId, imported] = await Promise.all([
@@ -11,6 +13,7 @@ async function render() {
     importedThemes.getValue(),
   ]);
   toggle.checked = isEnabled;
+  usage.checked = await usageOn();
   list.replaceChildren(...[...PRESETS, ...imported].map((t) => item(t, t.id === activeId)));
 }
 
@@ -39,4 +42,21 @@ function item(theme: Theme, active: boolean): HTMLLIElement {
 }
 
 toggle.addEventListener("change", () => enabled.setValue(toggle.checked));
+
+/** Firefox keeps the consent itself; elsewhere it's the stored switch. */
+async function usageOn(): Promise<boolean> {
+  if (!(await shareUsage.getValue())) return false;
+  if (!IS_FIREFOX) return true;
+  return browser.permissions.contains({ data_collection: ["technicalAndInteraction"] } as never).catch(() => false);
+}
+
+usage.addEventListener("change", async () => {
+  if (usage.checked && IS_FIREFOX) {
+    // Must run straight from the click: Firefox asks the user here.
+    const ok = await browser.permissions.request({ data_collection: ["technicalAndInteraction"] } as never).catch(() => false);
+    if (!ok) return void (usage.checked = false);
+  }
+  await shareUsage.setValue(usage.checked);
+  if (usage.checked) void sendDailyActive();
+});
 render();

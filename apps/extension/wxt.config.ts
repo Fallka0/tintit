@@ -6,7 +6,7 @@ export default defineConfig({
     short_name: "Tintit",
     description:
       "Open-source themes for FACEIT. No ads, no tracking. Not affiliated with FACEIT.",
-    permissions: ["storage"],
+    permissions: ["storage", "alarms"],
     host_permissions: ["*://*.faceit.com/*", "https://tintit-web.planary.workers.dev/*"],
     web_accessible_resources: [
       { resources: ["bg/*", "fonts/*"], matches: ["*://*.faceit.com/*"] },
@@ -16,7 +16,8 @@ export default defineConfig({
       gecko: {
         id: "tintit@fallka0.github.io",
         // Tintit collects nothing.
-        data_collection_permissions: { required: ["none"] },
+        data_collection_permissions: { required: ["none"],
+          optional: ["technicalAndInteraction"] },
       },
     },
   },

@@ -21,4 +21,7 @@ button[aria-checked="true"] { border-color: var(--accent); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .swatch { display: flex; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
 .swatch span { width: 12px; height: 20px; }
-footer { padding: 8px 14px 12px; color: var(--muted); font-size: 12px; }
+footer { padding: 8px 14px 12px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
+footer p { margin: 6px 0 0; }
+footer a { color: var(--muted); }
+.usage { display: flex; gap: 6px; align-items: center; margin-bottom: 2px; color: #c9ced8; }

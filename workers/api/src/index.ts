@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Env } from "./env";
 import { faceit } from "./faceit";
+import { internal, stats } from "./stats";
 import { themes } from "./themes";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -23,6 +24,8 @@ app.use(
 app.get("/v1/health", (c) => c.json({ ok: true }));
 app.route("/v1/faceit", faceit);
 app.route("/v1/themes", themes);
+app.route("/v1", stats);
+app.route("/internal", internal);
 app.notFound((c) => c.json({ error: "not found" }, 404));
 
 export default app;

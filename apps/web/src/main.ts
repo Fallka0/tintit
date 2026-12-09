@@ -7,6 +7,15 @@ const themes = ORDER.map((id) => PRESETS.find((p) => p.id === id)).filter(
 );
 const slides: Slide[] = themes.map((t) => ({ theme: t, image: t.background ? `/img/themes/${t.background}.webp` : null }));
 
+/**
+ * Anonymous counts: a visit, a download click, a "Use theme" click. No cookie,
+ * no id, nothing stored in the browser; each only adds 1 to a daily total.
+ */
+function count(event: "site_view" | "download" | "try", extra: Record<string, string> = {}) {
+  const body = JSON.stringify({ event, ...extra });
+  navigator.sendBeacon?.("https://tintit-api.planary.workers.dev/v1/ping", new Blob([body], { type: "text/plain" }));
+}
+
 const CHROME_ZIP = "https://github.com/Fallka0/tintit/releases/latest/download/tintit-chrome.zip";
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel);
@@ -65,8 +74,10 @@ function renderActions() {
 
 primary?.addEventListener("click", (e) => {
   carousel?.stopAutoplay();
-  if (!installed() || activeInExtension() === current.id) return;
+  if (!installed()) return count("download", { browser: "chrome" });
+  if (activeInExtension() === current.id) return;
   e.preventDefault();
+  count("try", { theme: current.id });
   window.postMessage({ type: "tintit:set-theme", id: current.id }, location.origin);
 });
 
@@ -87,3 +98,4 @@ if (stage && !carousel) stage.classList.add("is-static");
 $(".pick")?.addEventListener("pointerenter", () => carousel?.stopAutoplay());
 primary?.addEventListener("focus", () => carousel?.stopAutoplay());
 show(current);
+count("site_view");
