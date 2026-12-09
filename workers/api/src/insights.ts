@@ -205,6 +205,10 @@ insights.get("/match/:id", async (c) => {
     const teams = (match.teams ?? {}) as Record<string, Json>;
     const voting = (match.voting ?? {}) as Json;
     const picked = (((voting.map ?? {}) as Json).pick ?? []) as unknown[];
+    // The map pool of this match (known before the vote).
+    const mapPool = ((((voting.map ?? {}) as Json).entities ?? []) as Json[])
+      .map((e) => mapName(e.class_name ?? e.game_map_id ?? e.name))
+      .filter((m): m is string => Boolean(m));
     const sides = ["faction1", "faction2"].map((f) => {
       const t = teams[f] ?? {};
       return { name: s(t.name), roster: (Array.isArray(t.roster) ? (t.roster as Json[]) : []).slice(0, 5) };
@@ -225,10 +229,64 @@ insights.get("/match/:id", async (c) => {
     let i = 0;
     const out = sides.map((t) => ({ name: t.name, players: t.roster.map(() => all[i++]) }));
     return c.json(
-      { id, status: s(match.status), maps: picked.map(mapName).filter(Boolean), teams: out },
+      { id, status: s(match.status), maps: picked.map(mapName).filter(Boolean), pool: [...new Set(mapPool)], teams: out },
       200,
       { "Cache-Control": "public, max-age=60" },
     );
+  } catch (e) {
+    const f = fail(e);
+    return c.json(f.body, f.status);
+  }
+});
+
+
+export interface HistoryMatch {
+  /** Unix ms. */
+  at: number;
+  win: boolean;
+  /** Teammates' player ids. */
+  mates: string[];
+}
+
+/** One item of /players/:id/history → what the history card needs. */
+export function historyMatch(item: Json, playerId: string): HistoryMatch | null {
+  const teams = (item.teams ?? {}) as Record<string, Json>;
+  const winner = s(((item.results ?? {}) as Json).winner);
+  const at = n(item.started_at);
+  for (const [faction, team] of Object.entries(teams)) {
+    const players = (Array.isArray(team?.players) ? team.players : []) as Json[];
+    if (!players.some((p) => p.player_id === playerId)) continue;
+    if (!winner || at === null) return null;
+    return {
+      at: at < 1e12 ? at * 1000 : at,
+      win: winner === faction,
+      mates: players.map((p) => s(p.player_id, 40)).filter((x): x is string => !!x && x !== playerId),
+    };
+  }
+  return null;
+}
+
+/** A player's last 100 finished matches: when, won or lost, and with whom. */
+insights.get("/history/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!ID.test(id)) return c.json({ error: "invalid id" }, 400);
+  try {
+    const h = await get(c.env, `/players/${id}/history?game=${GAME}&limit=100`, 600);
+    const items = Array.isArray(h.items) ? (h.items as Json[]) : [];
+    const matches = items.map((it) => historyMatch(it, id)).filter((m): m is HistoryMatch => m !== null);
+    // Names of teammates seen at least twice, for the "played with" list.
+    const seen = new Map<string, number>();
+    for (const m of matches) for (const mate of m.mates) seen.set(mate, (seen.get(mate) ?? 0) + 1);
+    const names: Record<string, string> = {};
+    for (const it of items) {
+      for (const team of Object.values((it.teams ?? {}) as Record<string, Json>)) {
+        for (const p of (Array.isArray(team?.players) ? team.players : []) as Json[]) {
+          const pid = s(p.player_id, 40);
+          if (pid && (seen.get(pid) ?? 0) >= 2 && !names[pid]) names[pid] = s(p.nickname) ?? "?";
+        }
+      }
+    }
+    return c.json({ id, matches, names }, 200, { "Cache-Control": "public, max-age=300" });
   } catch (e) {
     const f = fail(e);
     return c.json(f.body, f.status);

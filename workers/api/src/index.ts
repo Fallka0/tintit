@@ -26,6 +26,7 @@ app.use(
 app.get("/v1/health", (c) => c.json({ ok: true }));
 app.use("/v1/faceit/*", limit("RL_FACEIT"));
 app.use("/v1/insights/player/*", limit("RL_FACEIT"));
+app.use("/v1/insights/history/*", limit("RL_FACEIT"));
 app.use("/v1/insights/match/*", limit("RL_MATCH"));
 app.use("/v1/ping", limit("RL_WRITE"));
 app.on("POST", ["/v1/themes", "/v1/themes/*"], limit("RL_WRITE"));

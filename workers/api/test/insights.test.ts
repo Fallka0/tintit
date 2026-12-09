@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapName, mapStats, recentMatch } from "../src/insights";
+import { historyMatch, mapName, mapStats, recentMatch } from "../src/insights";
 
 describe("insights parsing", () => {
   it("normalizes map names from both FACEIT spellings", () => {
@@ -25,5 +25,26 @@ describe("insights parsing", () => {
       ],
     });
     expect(maps.map((m) => m.map)).toEqual(["Mirage", "Dust2"]);
+  });
+});
+
+describe("historyMatch", () => {
+  const item = {
+    started_at: 1796748689,
+    results: { winner: "faction2" },
+    teams: {
+      faction1: { players: [{ player_id: "a" }, { player_id: "b" }] },
+      faction2: { players: [{ player_id: "me" }, { player_id: "friend" }, { player_id: "c" }] },
+    },
+  };
+
+  it("finds the player's side, the result and the teammates", () => {
+    expect(historyMatch(item, "me")).toEqual({ at: 1796748689000, win: true, mates: ["friend", "c"] });
+    expect(historyMatch(item, "a")).toMatchObject({ win: false, mates: ["b"] });
+  });
+
+  it("skips matches without a result or without the player", () => {
+    expect(historyMatch({ ...item, results: {} }, "me")).toBeNull();
+    expect(historyMatch(item, "stranger")).toBeNull();
   });
 });
