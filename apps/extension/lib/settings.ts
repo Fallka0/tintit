@@ -19,3 +19,6 @@ export const shareUsage = storage.defineItem<boolean>("local:shareUsage", { fall
 
 /** UTC day (YYYY-MM-DD) of the last "active" count, so it is sent at most once a day. */
 export const lastActiveDay = storage.defineItem<string>("local:lastActiveDay", { fallback: "" });
+
+/** Whether the player-stats panel shows on match rooms and profiles. */
+export const showStats = storage.defineItem<boolean>("local:showStats", { fallback: true });

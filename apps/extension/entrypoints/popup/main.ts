@@ -1,10 +1,11 @@
 import { PRESETS, type Theme } from "@tintit/themes";
-import { activeThemeId, enabled, importedThemes, shareUsage } from "@/lib/settings";
+import { activeThemeId, enabled, importedThemes, shareUsage, showStats } from "@/lib/settings";
 import { IS_FIREFOX, sendDailyActive } from "@/lib/usage";
 
 const list = document.querySelector<HTMLUListElement>("#themes")!;
 const toggle = document.querySelector<HTMLInputElement>("#enabled")!;
 const usage = document.querySelector<HTMLInputElement>("#share-usage")!;
+const stats = document.querySelector<HTMLInputElement>("#show-stats")!;
 
 async function render() {
   const [isEnabled, activeId, imported] = await Promise.all([
@@ -14,6 +15,7 @@ async function render() {
   ]);
   toggle.checked = isEnabled;
   usage.checked = await usageOn();
+  stats.checked = await showStats.getValue();
   list.replaceChildren(...[...PRESETS, ...imported].map((t) => item(t, t.id === activeId)));
 }
 
@@ -42,6 +44,7 @@ function item(theme: Theme, active: boolean): HTMLLIElement {
 }
 
 toggle.addEventListener("change", () => enabled.setValue(toggle.checked));
+stats.addEventListener("change", () => showStats.setValue(stats.checked));
 
 /** Firefox keeps the consent itself; elsewhere it's the stored switch. */
 async function usageOn(): Promise<boolean> {
