@@ -1,4 +1,4 @@
-import { cssVar } from "@tintit/themes";
+import { cssVar, FONT_FAMILY, luminance, type FontId, type Theme, type ThemeStyle } from "@tintit/themes";
 
 /**
  * Maps Tintit tokens onto FACEIT.
@@ -20,85 +20,149 @@ import { cssVar } from "@tintit/themes";
 const v = (token: string) => `var(${cssVar(token)})`;
 const mix = (a: string, pct: number, b = "transparent") => `color-mix(in srgb, ${a} ${pct}%, ${b})`;
 
-/** Darkest shade, used where FACEIT uses near-black (#060606). */
-const deep = mix(v("bg"), 70, "black");
+/** Resolves a file bundled with the extension (bg/…, fonts/…) to a URL. */
+export type AssetUrl = (path: string) => string;
 
-/** FACEIT token (without the `--f-` prefix) → value in terms of Tintit variables. */
-export const FACEIT_TOKENS: Record<string, string> = {
-  // Surfaces: level-0 darkest … level-4 lightest
-  "surface-level-0": deep,
-  "surface-level-1": v("bg"),
-  "surface-level-2": mix(v("bg"), 50, v("surface")),
-  "surface-level-3": v("surface"),
-  "surface-level-4": v("surfaceRaised"),
+/**
+ * FACEIT token (without the `--f-` prefix) → value in terms of Tintit variables.
+ *
+ * `light`: light themes get a slightly darker deepest layer instead of near-black.
+ * `see-through`: surfaces become translucent so a backdrop shows through
+ * (alpha per layer; 100 = solid).
+ */
+export function faceitTokens(opts: { light?: boolean; alpha?: number[] } = {}): Record<string, string> {
+  const deep = opts.light ? mix(v("bg"), 92, "black") : mix(v("bg"), 70, "black");
+  const ink = opts.light ? v("text") : deep; // FACEIT's "black" scale
+  const a = opts.alpha ?? [100, 100, 100, 100, 100];
+  const layer = (value: string, i: number) => (a[i]! >= 100 ? value : mix(value, a[i]!));
 
-  // Near-black overlays and scrims
-  "black-full": deep,
-  "black-high": mix(deep, 88),
-  "black-medium": mix(deep, 60),
-  "black-low": mix(deep, 40),
-  "black-disabled": mix(deep, 20),
-  "common-overlay": mix(deep, 88),
+  return {
+    // Surfaces: level-0 deepest … level-4 highest
+    "surface-level-0": layer(deep, 0),
+    "surface-level-1": layer(v("bg"), 1),
+    "surface-level-2": layer(mix(v("bg"), 50, v("surface")), 2),
+    "surface-level-3": layer(v("surface"), 3),
+    "surface-level-4": layer(v("surfaceRaised"), 4),
 
-  // Text scale
-  "white-full": v("text"),
-  "white-high": mix(v("text"), 60, v("textMuted")),
-  "white-medium": v("textMuted"),
-  "white-low": mix(v("textMuted"), 50, v("bg")),
-  "white-disabled": v("border"),
+    // Near-black overlays and scrims
+    "black-full": ink,
+    "black-high": mix(ink, 88),
+    "black-medium": mix(ink, 60),
+    "black-low": mix(ink, 40),
+    "black-disabled": mix(ink, 20),
+    "common-overlay": mix(deep, 88),
 
-  // Primary (brand) color
-  "core-primary-enabled": v("accent"),
-  "core-primary-active": v("accent"),
-  "core-primary-hover": mix(v("accent"), 85, "white"),
-  "core-primary-focused": mix(v("accent"), 85, "white"),
-  "core-primary-low": mix(v("accent"), 8),
-  "core-primary-medium": mix(v("accent"), 16),
-  "core-primary-high": mix(v("accent"), 24),
-  "focus-visible-outline": `1px solid ${v("accent")}`,
-  "common-playing": v("accent"),
+    // Text scale
+    "white-full": v("text"),
+    "white-high": mix(v("text"), 60, v("textMuted")),
+    "white-medium": v("textMuted"),
+    "white-low": mix(v("textMuted"), 50, v("bg")),
+    "white-disabled": v("border"),
 
-  // Secondary (neutral buttons, chips, dividers)
-  "core-secondary-enabled": v("border"),
-  "core-secondary-active": v("border"),
-  "core-secondary-hover": mix(v("border"), 80, v("text")),
-  "core-secondary-focused": mix(v("border"), 80, v("text")),
-  "core-secondary-low": mix(v("border"), 8),
-  "core-secondary-medium": mix(v("border"), 16),
-  "core-secondary-high": mix(v("border"), 24),
+    // Primary (brand) color
+    "core-primary-enabled": v("accent"),
+    "core-primary-active": v("accent"),
+    "core-primary-hover": mix(v("accent"), 85, opts.light ? "black" : "white"),
+    "core-primary-focused": mix(v("accent"), 85, opts.light ? "black" : "white"),
+    "core-primary-low": mix(v("accent"), 8),
+    "core-primary-medium": mix(v("accent"), 16),
+    "core-primary-high": mix(v("accent"), 24),
+    "focus-visible-outline": `1px solid ${v("accent")}`,
+    "common-playing": v("accent"),
 
-  // Hover / press washes
-  "interaction-enabled": mix(v("text"), 5),
-  "interaction-active": mix(v("text"), 5),
-  "interaction-focused": mix(v("text"), 8),
-  "interaction-hover": mix(v("text"), 16),
+    // Secondary (neutral buttons, chips, dividers)
+    "core-secondary-enabled": v("border"),
+    "core-secondary-active": v("border"),
+    "core-secondary-hover": mix(v("border"), 80, v("text")),
+    "core-secondary-focused": mix(v("border"), 80, v("text")),
+    "core-secondary-low": mix(v("border"), 8),
+    "core-secondary-medium": mix(v("border"), 16),
+    "core-secondary-high": mix(v("border"), 24),
 
-  // Outcomes and status
-  "common-outcome-win": v("win"),
-  "common-success": v("win"),
-  "common-online": v("win"),
-  "common-outcome-loss": v("loss"),
-  "common-error": v("loss"),
-  "common-destructive": v("loss"),
-  "common-busy": v("loss"),
+    // Hover / press washes
+    "interaction-enabled": mix(v("text"), 5),
+    "interaction-active": mix(v("text"), 5),
+    "interaction-focused": mix(v("text"), 8),
+    "interaction-hover": mix(v("text"), 16),
+
+    // Outcomes and status
+    "common-outcome-win": v("win"),
+    "common-success": v("win"),
+    "common-online": v("win"),
+    "common-outcome-loss": v("loss"),
+    "common-error": v("loss"),
+    "common-destructive": v("loss"),
+    "common-busy": v("loss"),
+  };
+}
+
+/** Kept for tests and simple callers: the flat, dark mapping. */
+export const FACEIT_TOKENS = faceitTokens();
+
+/** Bundled font files per font: [file, weight range]. Variable fonts have one file. */
+const FONT_FILES: Record<FontId, [string, string][]> = {
+  "familjen-grotesk": [["familjen-grotesk", "400 700"]],
+  "jetbrains-mono": [["jetbrains-mono", "100 800"]],
+  "zen-maru-gothic": [["zen-maru-gothic-500", "100 500"], ["zen-maru-gothic-700", "600 900"]],
+};
+
+/** Per-layer opacity (level-0 … level-4) for each style when a backdrop is shown. */
+const SEE_THROUGH: Record<ThemeStyle, number[]> = {
+  glass: [38, 30, 48, 58, 70],
+  gradient: [70, 0, 92, 100, 100],
+  flat: [88, 84, 100, 100, 100],
 };
 
 /**
- * CSS that applies the active Tintit variables to FACEIT.
+ * CSS that applies a theme to FACEIT.
  *
  * FACEIT's font is only replaced when the theme names one. Overriding the font
  * token with a fallback like `inherit` drops some FACEIT pages (e.g. the login
  * screens) to the browser's default serif.
  */
-export function faceitCss(opts: { font?: boolean } = {}): string {
-  const entries = Object.entries(FACEIT_TOKENS);
-  if (opts.font) entries.push(["font-family", `var(${cssVar("font")})`]);
+export function faceitCss(theme?: Theme, asset?: AssetUrl): string {
+  const light = theme ? luminance(theme.colors.bg) > 0.4 : false;
+  const style: ThemeStyle = theme?.style ?? "flat";
+  const backdrop = Boolean(theme?.background && asset) || style === "gradient";
+  const tokens = faceitTokens({ light, alpha: backdrop ? SEE_THROUGH[style] : undefined });
+
+  const entries = Object.entries(tokens);
+  if (theme?.font) entries.push(["font-family", `var(${cssVar("font")})`]);
   // Doubled :root beats FACEIT's own :root rule regardless of load order.
-  const tokens = entries.map(([name, value]) => `  --f-${name}: ${value};`).join("\n");
-  return `:root:root {\n${tokens}\n}
-html, body { background-color: ${v("bg")} !important; }
-::selection { background: ${v("accent")}; color: ${v("accentText")}; }
-* { scrollbar-color: ${v("border")} transparent; }`;
+  const out = [
+    `:root:root {\n${entries.map(([name, value]) => `  --f-${name}: ${value};`).join("\n")}\n}`,
+    `html { background-color: ${v("bg")} !important; }`,
+    `body { background-color: ${backdrop ? "transparent" : v("bg")} !important; }`,
+    `::selection { background: ${v("accent")}; color: ${v("accentText")}; }`,
+    `* { scrollbar-color: ${v("border")} transparent; }`,
+  ];
+
+  // The profile card draws the nickname over the player's own banner image,
+  // which stays dark whatever the theme: keep it white on light themes.
+  if (light) out.push(`h1[class*="styles__Nickname"] { color: #fff !important; text-shadow: 0 1px 8px rgb(0 0 0 / 0.6); }`);
+
+  if (theme?.font && asset) {
+    const family = FONT_FAMILY[theme.font];
+    out.unshift(...FONT_FILES[theme.font].map(([file, weight]) =>
+      `@font-face { font-family: "${family}"; src: url("${asset(`fonts/${file}.woff2`)}") format("woff2"); font-weight: ${weight}; font-display: swap; }`));
+  }
+
+  if (backdrop && theme) {
+    const layers: string[] = [];
+    if (style === "gradient") {
+      layers.push(`radial-gradient(90% 60% at 50% -10%, ${mix(v("accent"), 38)}, transparent 70%)`);
+      layers.push(`radial-gradient(60% 50% at 100% 110%, ${mix(v("accent"), 16)}, transparent 70%)`);
+    }
+    // A wash of the theme background keeps text readable over any photo.
+    const wash = style === "glass" ? 34 : style === "gradient" ? 80 : 86;
+    layers.push(`linear-gradient(${mix(v("bg"), wash)}, ${mix(v("bg"), wash)})`);
+    if (theme.background && asset) layers.push(`url("${asset(`bg/${theme.background}.webp`)}") center / cover no-repeat`);
+    const blur = style === "glass" ? "blur(22px) saturate(1.2)" : "none";
+    out.push(
+      `html::before { content: ""; position: fixed; inset: ${style === "glass" ? "-60px" : "0"}; z-index: -1; pointer-events: none; background: ${layers.join(", ")}; filter: ${blur}; }`,
+    );
+  }
+  return out.join("\n");
 }
 
 /**

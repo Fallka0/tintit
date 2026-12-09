@@ -1,11 +1,11 @@
 import { PRESETS, type Theme } from "@tintit/themes";
 import { mountCarousel, type Slide } from "./carousel";
 
-const ORDER = ["midnight", "arctic", "ember", "forest", "sakura", "mono", "dusk", "lagoon"];
+const ORDER = ["midnight", "arctic", "neon", "ember", "forest", "sakura", "paper", "mono", "dusk", "lagoon", "contrast"];
 const themes = ORDER.map((id) => PRESETS.find((p) => p.id === id)).filter(
   (t): t is Theme => t !== undefined,
 );
-const slides: Slide[] = themes.map((t) => ({ theme: t, image: `/img/themes/${t.id}.webp` }));
+const slides: Slide[] = themes.map((t) => ({ theme: t, image: t.background ? `/img/themes/${t.background}.webp` : null }));
 
 const CHROME_ZIP = "https://github.com/Fallka0/tintit/releases/latest/download/tintit-chrome.zip";
 

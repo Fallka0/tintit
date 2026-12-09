@@ -3,6 +3,7 @@ import { faceitCss, watchLiteralColors } from "@/lib/faceit-adapter";
 import { activeThemeId, enabled, importedThemes } from "@/lib/settings";
 
 const STYLE_ID = "tintit-theme";
+const asset = (path: string) => browser.runtime.getURL(`/${path}` as "/");
 
 export default defineContentScript({
   matches: ["*://*.faceit.com/*"],
@@ -36,7 +37,7 @@ async function apply() {
 
   const style = existing ?? document.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = `${themeToVars(theme)}\n${faceitCss({ font: theme.font !== null })}`;
+  style.textContent = `${themeToVars(theme)}\n${faceitCss(theme, asset)}`;
   // At document_start <head> may not exist yet; documentElement always does.
   if (!style.isConnected) (document.head ?? document.documentElement).append(style);
 

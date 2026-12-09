@@ -8,6 +8,9 @@ export default defineConfig({
       "Open-source themes for FACEIT. No ads, no tracking. Not affiliated with FACEIT.",
     permissions: ["storage"],
     host_permissions: ["*://*.faceit.com/*", "https://tintit-web.planary.workers.dev/*"],
+    web_accessible_resources: [
+      { resources: ["bg/*", "fonts/*"], matches: ["*://*.faceit.com/*"] },
+    ],
     homepage_url: "https://tintit-web.planary.workers.dev",
     browser_specific_settings: {
       gecko: {

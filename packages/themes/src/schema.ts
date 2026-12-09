@@ -20,6 +20,25 @@ export const COLOR_TOKENS = [
 
 export type ColorToken = (typeof COLOR_TOKENS)[number];
 
+/** Backdrops that ship inside the extension. Themes pick one by id, never by URL. */
+export const BACKGROUNDS = [
+  "midnight", "arctic", "ember", "forest", "mono", "sakura", "dusk", "lagoon",
+] as const;
+export type BackgroundId = (typeof BACKGROUNDS)[number];
+
+/** Typefaces that ship inside the extension. */
+export const FONTS = ["familjen-grotesk", "jetbrains-mono", "zen-maru-gothic"] as const;
+export type FontId = (typeof FONTS)[number];
+
+/**
+ * How surfaces are drawn:
+ * - flat: solid colours (FACEIT's own look)
+ * - glass: translucent panels over a blurred backdrop
+ * - gradient: solid panels on a page lit by the accent
+ */
+export const STYLES = ["flat", "glass", "gradient"] as const;
+export type ThemeStyle = (typeof STYLES)[number];
+
 export interface Theme {
   schema: typeof THEME_SCHEMA_VERSION;
   id: string;
@@ -28,13 +47,16 @@ export interface Theme {
   colors: Record<ColorToken, string>;
   /** Corner radius in px, 0–24. */
   radius: number;
-  /** Optional font family name (must be installed or a web-safe family). */
-  font: string | null;
+  /** A bundled typeface, or null to keep FACEIT's. */
+  font: FontId | null;
+  /** Surface treatment. Defaults to flat. */
+  style: ThemeStyle;
+  /** A bundled backdrop photo, or null for none. */
+  background: BackgroundId | null;
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const ID = /^[a-z0-9][a-z0-9-]{1,47}$/;
-const FONT = /^[A-Za-z0-9 -]{1,40}$/;
 const NAME_MAX = 40;
 
 export type ValidationResult =
@@ -87,8 +109,18 @@ export function validateTheme(input: unknown): ValidationResult {
   }
 
   const font = raw.font ?? null;
-  if (font !== null && (typeof font !== "string" || !FONT.test(font))) {
-    errors.push("font must be a plain font family name");
+  if (font !== null && !(FONTS as readonly unknown[]).includes(font)) {
+    errors.push(`font must be null or one of: ${FONTS.join(", ")}`);
+  }
+
+  const style = raw.style ?? "flat";
+  if (!(STYLES as readonly unknown[]).includes(style)) {
+    errors.push(`style must be one of: ${STYLES.join(", ")}`);
+  }
+
+  const background = raw.background ?? null;
+  if (background !== null && !(BACKGROUNDS as readonly unknown[]).includes(background)) {
+    errors.push(`background must be null or one of: ${BACKGROUNDS.join(", ")}`);
   }
 
   if (errors.length > 0) return { ok: false, errors };
@@ -101,7 +133,9 @@ export function validateTheme(input: unknown): ValidationResult {
       author,
       colors,
       radius: radius as number,
-      font: font as string | null,
+      font: font as FontId | null,
+      style: style as ThemeStyle,
+      background: background as BackgroundId | null,
     },
   };
 }

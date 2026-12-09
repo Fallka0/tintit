@@ -24,6 +24,19 @@ describe("validateTheme", () => {
     expect(validateTheme({ ...good, font: 'Inter"; } *{' }).ok).toBe(false);
   });
 
+  it("only allows bundled fonts and backgrounds, never URLs", () => {
+    expect(validateTheme({ ...good, font: "Comic Sans MS" }).ok).toBe(false);
+    expect(validateTheme({ ...good, background: "https://evil.test/x.png" }).ok).toBe(false);
+    expect(validateTheme({ ...good, style: "neon-glow" }).ok).toBe(false);
+    expect(validateTheme({ ...good, font: "jetbrains-mono", background: "forest", style: "glass" }).ok).toBe(true);
+  });
+
+  it("defaults style and background for older themes", () => {
+    const { style: _s, background: _b, ...old } = good;
+    const r = validateTheme(old);
+    expect(r.ok && r.theme.style === "flat" && r.theme.background === null).toBe(true);
+  });
+
   it("rejects out-of-range radius", () => {
     expect(validateTheme({ ...good, radius: 99 }).ok).toBe(false);
   });
@@ -37,7 +50,7 @@ describe("validateTheme", () => {
 describe("themeToVars", () => {
   it("emits one variable per token", () => {
     const css = themeToVars(PRESETS[0]!);
-    expect(css).toContain("--tintit-surface-raised: #1b2230;");
+    expect(css).toContain(`--tintit-surface-raised: ${PRESETS[0]!.colors.surfaceRaised};`);
     expect(css).toContain("--tintit-radius: 6px;");
   });
 });

@@ -17,7 +17,7 @@ import type { Theme } from "@tintit/themes";
 
 export interface Slide {
   theme: Theme;
-  image: string;
+  image: string | null;
 }
 
 interface Options {
@@ -77,10 +77,7 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
 
   // Card faces: photo, rounded corners, a soft foot with the theme's swatches.
   slides.forEach((slide) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = slide.image;
-    img.onload = async () => {
+    const paint = async (img: HTMLImageElement | null) => {
       await Promise.all([
         document.fonts.load('600 46px "Familjen Grotesk"'),
         document.fonts.load('700 15px "Atkinson Hyperlegible Next"'),
@@ -94,6 +91,11 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
         mat.opacity = 0.001; // fades in below
       });
     };
+    if (!slide.image) return void paint(null);
+    const img = new Image();
+    img.decoding = "async";
+    img.src = slide.image;
+    img.onload = () => paint(img);
   });
 
   // Size: keep the centre card at FILL of the strip height on any aspect ratio.
@@ -210,7 +212,7 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
   return { stopAutoplay: () => (autoplay = false) };
 }
 
-function drawCard(img: HTMLImageElement, theme: Theme, W: number, H: number): CanvasTexture {
+function drawCard(img: HTMLImageElement | null, theme: Theme, W: number, H: number): CanvasTexture {
   const c = theme.colors;
   const cv = document.createElement("canvas");
   cv.width = W;
@@ -228,10 +230,21 @@ function drawCard(img: HTMLImageElement, theme: Theme, W: number, H: number): Ca
   g.clip();
 
   // Photo as a quiet backdrop, washed into the theme background.
-  const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-  const iw = img.naturalWidth * s;
-  const ih = img.naturalHeight * s;
-  g.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+  // Themes without one get their own colours, lit from the top by the accent.
+  if (img) {
+    const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    const iw = img.naturalWidth * s;
+    const ih = img.naturalHeight * s;
+    g.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+  } else {
+    g.fillStyle = c.bg;
+    g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W / 2, -H * 0.1, 0, W / 2, -H * 0.1, H * 0.8);
+    glow.addColorStop(0, hexA(c.accent, 0.9));
+    glow.addColorStop(1, hexA(c.accent, 0));
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+  }
   const wash = g.createLinearGradient(0, 0, 0, H);
   wash.addColorStop(0, hexA(c.bg, 0.45));
   wash.addColorStop(0.35, hexA(c.bg, 0.78));

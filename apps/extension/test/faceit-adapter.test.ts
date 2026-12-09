@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PRESETS } from "@tintit/themes";
 import { faceitCss, rewriteValue } from "../lib/faceit-adapter";
 
 describe("rewriteValue", () => {
@@ -27,11 +28,38 @@ describe("rewriteValue", () => {
 });
 
 describe("faceitCss", () => {
+  const asset = (p: string) => `ext://${p}`;
+  const contrast = PRESETS.find((p) => p.id === "contrast")!;
+  const neon = PRESETS.find((p) => p.id === "neon")!;
+  const arctic = PRESETS.find((p) => p.id === "arctic")!;
+
   it("leaves FACEIT's font alone when the theme sets none", () => {
-    expect(faceitCss()).not.toContain("--f-font-family");
+    expect(faceitCss(contrast, asset)).not.toContain("--f-font-family");
   });
 
-  it("uses the theme font when there is one", () => {
-    expect(faceitCss({ font: true })).toContain("--f-font-family: var(--tintit-font);");
+  it("loads a bundled font when the theme names one", () => {
+    const css = faceitCss(neon, asset);
+    expect(css).toContain("--f-font-family: var(--tintit-font);");
+    expect(css).toContain('url("ext://fonts/jetbrains-mono.woff2")');
+  });
+
+  it("registers every weight file of a font", () => {
+    const sakura = PRESETS.find((p) => p.id === "sakura")!;
+    const css = faceitCss(sakura, asset);
+    expect(css).toContain("fonts/zen-maru-gothic-500.woff2");
+    expect(css).toContain("fonts/zen-maru-gothic-700.woff2");
+  });
+
+  it("puts the backdrop behind translucent surfaces for glass themes", () => {
+    const css = faceitCss(arctic, asset);
+    expect(css).toContain('url("ext://bg/arctic.webp")');
+    expect(css).toContain("blur(");
+    expect(css).toMatch(/--f-surface-level-3: color-mix\(in srgb, var\(--tintit-surface\) \d+%, transparent\)/);
+  });
+
+  it("keeps flat themes without a backdrop solid", () => {
+    const css = faceitCss(contrast, asset);
+    expect(css).not.toContain("html::before");
+    expect(css).toContain("--f-surface-level-3: var(--tintit-surface);");
   });
 });
