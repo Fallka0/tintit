@@ -53,6 +53,18 @@ export interface Theme {
   style: ThemeStyle;
   /** A bundled backdrop photo, or null for none. */
   background: BackgroundId | null;
+  /** Backdrop blur in px (0–40); unset = the style's default. */
+  blur?: number | null;
+  /** How much the theme colour covers the photo, in % (0–95); unset = the style's default. */
+  dim?: number | null;
+}
+
+export const BLUR_MAX = 40;
+export const DIM_MAX = 95;
+
+/** What a style does with a photo when the theme doesn't say. */
+export function backdropDefaults(style: ThemeStyle): { blur: number; dim: number } {
+  return style === "glass" ? { blur: 22, dim: 34 } : style === "gradient" ? { blur: 0, dim: 80 } : { blur: 0, dim: 86 };
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -123,6 +135,16 @@ export function validateTheme(input: unknown): ValidationResult {
     errors.push(`background must be null or one of: ${BACKGROUNDS.join(", ")}`);
   }
 
+  const knob = (key: "blur" | "dim", max: number) => {
+    const value = raw[key] ?? null;
+    if (value !== null && (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > max)) {
+      errors.push(`${key} must be null or an integer between 0 and ${max}`);
+    }
+    return value as number | null;
+  };
+  const blur = knob("blur", BLUR_MAX);
+  const dim = knob("dim", DIM_MAX);
+
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -136,6 +158,8 @@ export function validateTheme(input: unknown): ValidationResult {
       font: font as FontId | null,
       style: style as ThemeStyle,
       background: background as BackgroundId | null,
+      ...(blur !== null ? { blur } : {}),
+      ...(dim !== null ? { dim } : {}),
     },
   };
 }

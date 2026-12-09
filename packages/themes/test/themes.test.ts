@@ -80,3 +80,16 @@ describe("deriveColors", () => {
     expect(contrastChecks(c).find((x) => x.label.startsWith("Text on accent"))!.ok).toBe(false);
   });
 });
+
+describe("blur and dim", () => {
+  it("accepts them in range and leaves them out when unset", async () => {
+    const { validateTheme, PRESETS } = await import("../src/index");
+    const base = PRESETS[0]!;
+    const ok = validateTheme({ ...base, blur: 10, dim: 50 });
+    expect(ok.ok && ok.theme.blur === 10 && ok.theme.dim === 50).toBe(true);
+    const plain = validateTheme(base);
+    expect(plain.ok && !("blur" in plain.theme)).toBe(true);
+    expect(validateTheme({ ...base, blur: 99 }).ok).toBe(false);
+    expect(validateTheme({ ...base, dim: 2.5 }).ok).toBe(false);
+  });
+});
