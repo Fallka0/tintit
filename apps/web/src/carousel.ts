@@ -28,19 +28,24 @@ interface Options {
  * Curved card strip: the camera sits inside a ring and every card is a slice
  * of an open cylinder, so cards bend and grow toward the edges of the screen.
  */
-export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options = {}): boolean {
+export interface Carousel {
+  /** Stops the idle drift for good (call once the visitor is about to act). */
+  stopAutoplay(): void;
+}
+
+export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options = {}): Carousel | null {
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({ antialias: true, alpha: true });
   } catch {
-    return false;
+    return null;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.setAttribute("aria-hidden", "true");
   host.prepend(renderer.domElement);
   host.classList.add("is-3d");
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let autoplay = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Geometry
   const R = 10;
@@ -76,7 +81,10 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
     img.decoding = "async";
     img.src = slide.image;
     img.onload = async () => {
-      await document.fonts.load('600 52px "Familjen Grotesk"').catch(() => undefined);
+      await Promise.all([
+        document.fonts.load('600 46px "Familjen Grotesk"'),
+        document.fonts.load('700 15px "Atkinson Hyperlegible Next"'),
+      ]).catch(() => undefined);
       const tex = drawCard(img, slide.theme, CARD_W, CARD_H);
       meshes.forEach((m, i) => {
         if (slides[i % slides.length] !== slide) return;
@@ -111,6 +119,7 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
   const el = renderer.domElement;
 
   el.addEventListener("pointerdown", (e) => {
+    autoplay = false;
     dragging = true;
     moved = 0;
     lastX = e.clientX;
@@ -151,6 +160,7 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
   host.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
+    autoplay = false;
     const step = e.key === "ArrowRight" ? 1 : -1;
     target = (Math.round(rot / SLOT) + step) * SLOT;
     idleFrames = 0;
@@ -175,7 +185,7 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
           const snap = Math.round(rot / SLOT) * SLOT;
           rot += (snap - rot) * 0.08;
           idleFrames++;
-          if (!reduceMotion && idleFrames > 240) {
+          if (autoplay && idleFrames > 240) {
             target = snap + SLOT;
             idleFrames = 0;
           }
@@ -197,44 +207,125 @@ export function mountCarousel(host: HTMLElement, slides: Slide[], opts: Options 
     renderer.render(scene, camera);
   }
   frame();
-  return true;
+  return { stopAutoplay: () => (autoplay = false) };
 }
 
 function drawCard(img: HTMLImageElement, theme: Theme, W: number, H: number): CanvasTexture {
+  const c = theme.colors;
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
   const g = cv.getContext("2d")!;
+  const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fillStyle = fill;
+    g.fill();
+  };
+
   g.beginPath();
   g.roundRect(0, 0, W, H, 36);
   g.clip();
 
-  // cover-fit the photo
+  // Photo as a quiet backdrop, washed into the theme background.
   const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
   const iw = img.naturalWidth * s;
   const ih = img.naturalHeight * s;
   g.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+  const wash = g.createLinearGradient(0, 0, 0, H);
+  wash.addColorStop(0, hexA(c.bg, 0.45));
+  wash.addColorStop(0.35, hexA(c.bg, 0.78));
+  wash.addColorStop(1, hexA(c.bg, 0.92));
+  g.fillStyle = wash;
+  g.fillRect(0, 0, W, H);
 
-  // foot: fade to the theme background, then name + swatches
-  const foot = g.createLinearGradient(0, H * 0.62, 0, H);
-  foot.addColorStop(0, "rgba(0,0,0,0)");
-  foot.addColorStop(1, theme.colors.bg);
-  g.fillStyle = foot;
-  g.fillRect(0, H * 0.62, W, H * 0.38);
+  g.fillStyle = c.text;
+  g.font = '600 46px "Familjen Grotesk", sans-serif';
+  g.fillText(theme.name, 36, 78);
 
-  g.fillStyle = theme.colors.text;
-  g.font = '600 52px "Familjen Grotesk", sans-serif';
-  g.fillText(theme.name, 40, H - 74);
+  // A small FACEIT-style profile page in the theme's colours.
+  const X = 28, Y = 112, PW = W - 56, PH = H - Y - 28;
+  g.save();
+  g.beginPath();
+  g.roundRect(X, Y, PW, PH, 16);
+  g.clip();
+  g.fillStyle = c.bg;
+  g.fillRect(X, Y, PW, PH);
 
-  (["bg", "surface", "accent", "text", "win", "loss"] as const).forEach((k, n) => {
-    g.beginPath();
-    g.arc(52 + n * 34, H - 40, 12, 0, Math.PI * 2);
-    g.fillStyle = theme.colors[k];
-    g.fill();
-    g.lineWidth = 2;
-    g.strokeStyle = "rgba(255,255,255,0.25)";
-    g.stroke();
+  // top bar
+  g.fillStyle = hexA("#000000", 0.28);
+  g.fillRect(X, Y, PW, 46);
+  box(X + 18, Y + 18, 58, 10, 3, c.text);
+  [0, 1, 2].forEach((i) => box(X + 104 + i * 52, Y + 19, 38, 8, 3, c.textMuted));
+  box(X + PW - 96, Y + 11, 80, 24, 6, c.accent);
+
+  // left column: avatar card
+  const LX = X + 16, LY = Y + 62, LW = 150;
+  box(LX, LY, LW, 210, 10, c.surface);
+  g.beginPath();
+  g.arc(LX + LW / 2, LY + 62, 38, 0, Math.PI * 2);
+  g.fillStyle = c.surfaceRaised;
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = c.accent;
+  g.stroke();
+  box(LX + 30, LY + 118, 90, 11, 3, c.text);
+  box(LX + 40, LY + 138, 70, 8, 3, c.textMuted);
+  box(LX + 16, LY + 166, LW - 32, 26, 6, c.surfaceRaised);
+  box(LX, LY + 222, LW, 140, 10, c.surface);
+  [0, 1, 2, 3].forEach((i) => box(LX + 16, LY + 244 + i * 28, 60 + ((i * 23) % 50), 8, 3, c.textMuted));
+
+  // main column: tabs, stats, match history
+  const MX = LX + LW + 14, MW = X + PW - 16 - MX;
+  ["Overview", "Matches", "Stats"].forEach((t, i) => {
+    g.fillStyle = i === 0 ? c.text : c.textMuted;
+    g.font = '700 15px "Atkinson Hyperlegible Next", sans-serif';
+    g.fillText(t, MX + i * 86, LY + 14);
   });
+  g.fillStyle = c.accent;
+  g.fillRect(MX, LY + 24, 70, 3);
+  g.fillStyle = c.border;
+  g.fillRect(MX, LY + 27, MW, 1);
+
+  box(MX, LY + 40, MW, 78, 10, c.surface);
+  [["58%", "Win rate"], ["1.14", "K/D"], ["83.2", "ADR"]].forEach(([v, l], i) => {
+    const x = MX + 16 + i * (MW / 3);
+    g.fillStyle = c.text;
+    g.font = '700 24px "Atkinson Hyperlegible Next", sans-serif';
+    g.fillText(v!, x, LY + 78);
+    g.fillStyle = c.textMuted;
+    g.font = '400 13px "Atkinson Hyperlegible Next", sans-serif';
+    g.fillText(l!, x, LY + 100);
+  });
+
+  const rows: [boolean, string, string, string][] = [
+    [true, "13 : 9", "Mirage", "+24"], [false, "10 : 13", "Ancient", "-19"],
+    [true, "13 : 4", "Nuke", "+22"], [true, "16 : 14", "Inferno", "+21"],
+    [false, "7 : 13", "Dust 2", "-23"], [true, "13 : 11", "Anubis", "+20"],
+    [true, "13 : 6", "Train", "+25"], [false, "11 : 13", "Vertigo", "-18"],
+  ];
+  rows.forEach(([win, score, map, elo], i) => {
+    const y = LY + 132 + i * 56;
+    box(MX, y, MW, 48, 6, c.surface);
+    g.fillStyle = win ? c.win : c.loss;
+    g.fillRect(MX, y, 4, 48);
+    g.font = '700 15px "Atkinson Hyperlegible Next", sans-serif';
+    g.fillText(win ? "W" : "L", MX + 16, y + 30);
+    g.fillStyle = c.text;
+    g.fillText(score, MX + 44, y + 30);
+    g.fillStyle = c.textMuted;
+    g.font = '400 14px "Atkinson Hyperlegible Next", sans-serif';
+    g.fillText(map, MX + 118, y + 30);
+    g.fillStyle = win ? c.win : c.loss;
+    g.font = '700 14px "Atkinson Hyperlegible Next", sans-serif';
+    g.fillText(elo, MX + MW - 44, y + 30);
+  });
+  g.restore();
+  g.lineWidth = 2;
+  g.strokeStyle = hexA(c.text, 0.12);
+  g.beginPath();
+  g.roundRect(X, Y, PW, PH, 16);
+  g.stroke();
 
   const tex = new CanvasTexture(cv);
   tex.colorSpace = SRGBColorSpace;
@@ -242,4 +333,9 @@ function drawCard(img: HTMLImageElement, theme: Theme, W: number, H: number): Ca
   tex.wrapS = RepeatWrapping;
   tex.repeat.x = -1; // seen from inside the cylinder
   return tex;
+}
+
+function hexA(hex: string, a: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
