@@ -2,7 +2,7 @@ import type { InsightRequest, MatchInsight, Page, ProfileInsight } from "@/lib/i
 import { pageFromPath, signedInNickname } from "@/lib/insights-types";
 import { hiddenStats, myNickname, showStats } from "@/lib/settings";
 import { CSS, MARK } from "@/lib/stats-inline";
-import { placeMatch, placeProfile, type Prefs } from "@/lib/stats-place";
+import { placeMatch, placeProfile, placeStatus, type Prefs } from "@/lib/stats-place";
 
 /**
  * Player stats inside FACEIT's match rooms and profiles. FACEIT is a
@@ -10,6 +10,11 @@ import { placeMatch, placeProfile, type Prefs } from "@/lib/stats-place";
  * pieces back whenever FACEIT's DOM changes. If FACEIT's layout changes and
  * we can't find our anchors, nothing is shown rather than something broken.
  */
+
+// Before the veto FACEIT's data can be incomplete or slow, so a failed load is
+// retried, and a live match is reloaded now and then (map pick, late players).
+const LIVE_REFRESH = 20_000;
+const RETRY = [3_000, 6_000, 12_000, 20_000, 30_000];
 
 export default defineContentScript({
   matches: ["*://www.faceit.com/*"],
@@ -35,6 +40,8 @@ export default defineContentScript({
     });
     let key = "";
     let data: MatchInsight | ProfileInsight | null = null;
+    let timer = 0;
+    let attempt = 0;
     let scheduled = false;
 
     // After an extension update the old copy of this script can still be on the page.
@@ -48,8 +55,12 @@ export default defineContentScript({
     function place() {
       scheduled = false;
       const page = enabled ? pageFromPath(location.pathname) : null;
-      if (!page || !data) return;
+      if (!page) return;
       if (!style.isConnected) document.head.append(style);
+      if (!data) {
+        const text = attempt > RETRY.length + 4 ? "Tintit · stats unavailable for this page" : attempt > 1 ? "Tintit · stats didn't load, trying again…" : "Tintit · loading stats…";
+        return placeStatus(page.kind, text);
+      }
       if (page.kind === "match") placeMatch(data as MatchInsight, me || signedInNickname(), prefs());
       else placeProfile(data as ProfileInsight, prefs());
     }
@@ -63,11 +74,27 @@ export default defineContentScript({
 
     async function load(page: NonNullable<Page>, k: string) {
       const req: InsightRequest =
-        page.kind === "match" ? { type: "tintit:insights", kind: "match", id: page.id } : { type: "tintit:insights", kind: "profile", nickname: page.nickname, me: signedInNickname() };
-      const res = (await browser.runtime.sendMessage(req).catch(() => null)) as (MatchInsight | ProfileInsight) & { error?: string } | null;
+        page.kind === "match"
+          ? { type: "tintit:insights", kind: "match", id: page.id }
+          : { type: "tintit:insights", kind: "profile", nickname: page.nickname, me: signedInNickname() };
+      const res = (await browser.runtime.sendMessage(req).catch(() => null)) as ((MatchInsight | ProfileInsight) & { error?: string }) | null;
       if (k !== key) return; // navigated away meanwhile
-      data = res && !res.error ? res : null;
-      schedule();
+      if (res && !res.error) {
+        attempt = 0;
+        const changed = JSON.stringify(res) !== JSON.stringify(data);
+        data = res;
+        if (changed) {
+          clear();
+          schedule();
+        }
+        const live = page.kind === "match" && !/^(FINISHED|CANCELLED)$/i.test((res as MatchInsight).status ?? "");
+        if (live) timer = window.setTimeout(() => void load(page, k), LIVE_REFRESH);
+      } else {
+        attempt++;
+        if (!data) schedule(); // shows "trying again" / "unavailable"
+        // About three minutes of tries, then give up until the page changes.
+        if (attempt <= RETRY.length + 4) timer = window.setTimeout(() => void load(page, k), RETRY[Math.min(attempt - 1, RETRY.length - 1)]);
+      }
     }
 
     function check() {
@@ -76,6 +103,8 @@ export default defineContentScript({
       if (k === key) return;
       key = k;
       data = null;
+      attempt = 0;
+      clearTimeout(timer);
       clear();
       if (page) void load(page, k);
     }

@@ -201,7 +201,8 @@ insights.get("/match/:id", async (c) => {
   const id = c.req.param("id");
   if (!MATCH_ID.test(id)) return c.json({ error: "invalid id" }, 400);
   try {
-    const match = await get(c.env, `/matches/${id}`, 60);
+    // Short cache: during check-in and the veto the room changes by the second.
+    const match = await get(c.env, `/matches/${id}`, 10);
     const teams = (match.teams ?? {}) as Record<string, Json>;
     const voting = (match.voting ?? {}) as Json;
     const picked = (((voting.map ?? {}) as Json).pick ?? []) as unknown[];
@@ -231,7 +232,8 @@ insights.get("/match/:id", async (c) => {
     return c.json(
       { id, status: s(match.status), maps: picked.map(mapName).filter(Boolean), pool: [...new Set(mapPool)], teams: out },
       200,
-      { "Cache-Control": "public, max-age=60" },
+      // Finished matches don't change; live ones do (map pick, missing players).
+      { "Cache-Control": `public, max-age=${/^(FINISHED|CANCELLED)$/i.test(s(match.status) ?? "") ? 600 : 10}` },
     );
   } catch (e) {
     const f = fail(e);

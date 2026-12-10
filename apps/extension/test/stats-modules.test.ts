@@ -40,3 +40,15 @@ describe("stats modules", () => {
     expect(customizeBar("match", all, () => {}, () => {}).textContent).toContain("hidden here");
   });
 });
+
+describe("loading note", () => {
+  it("shows where the profile stats will go and is replaced, not stacked", async () => {
+    const { placeStatus } = await import("../lib/stats-place");
+    document.body.innerHTML = '<div class="styles__MainContent-x"><div class="styles__CardStack-y"><div>FACEIT</div></div></div>';
+    placeStatus("profile", "Tintit · loading stats…");
+    placeStatus("profile", "Tintit · stats didn't load, trying again…");
+    const boxes = document.querySelectorAll(".tintit-st.box");
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]!.textContent).toContain("trying again");
+  });
+});

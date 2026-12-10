@@ -11,6 +11,40 @@ const SEL = {
   profileStack: '[class*="styles__MainContent"] [class*="styles__CardStack"]',
 };
 
+/** The column between the two rosters in a match room. */
+function matchColumn(): HTMLElement | null {
+  const names = [...document.querySelectorAll<HTMLElement>(SEL.name)].filter((el) => el.closest(SEL.names));
+  if (names.length < 2) return null;
+  const a = names[0]!;
+  const b = names[names.length - 1]!;
+  let grid: HTMLElement | null = a.parentElement;
+  while (grid && !grid.contains(b)) grid = grid.parentElement;
+  if (!grid) return null;
+  const cols = [...grid.children].filter((c) => !c.contains(a) && !c.contains(b));
+  return (cols.find((c) => (c as HTMLElement).offsetWidth > 150) as HTMLElement | undefined) ?? null;
+}
+
+/** While stats load (or after they failed), a one-line note where the stats will go. */
+export function placeStatus(page: "match" | "profile", text: string) {
+  const existing = document.querySelector<HTMLElement>(`.${MARK}.box`);
+  if (existing?.dataset.status === text) return;
+  existing?.remove();
+  const target = page === "match" ? matchColumn() : document.querySelector<HTMLElement>(SEL.profileStack);
+  if (!target) return;
+  const box = document.createElement("div");
+  box.className = `${MARK} box`;
+  box.dataset.status = text;
+  const bar = document.createElement("div");
+  bar.className = `${MARK} bar`;
+  const label = document.createElement("span");
+  label.className = "cap";
+  label.textContent = text;
+  bar.append(label);
+  box.append(bar);
+  if (page === "match") target.append(box);
+  else target.prepend(box);
+}
+
 /** Puts (or keeps) a line under each player and the head-to-head box. Safe to call repeatedly. */
 export interface Prefs {
   hidden: Hidden;
@@ -35,13 +69,7 @@ export function placeMatch(m: MatchInsight, me: string, prefs: Prefs) {
 
   // Customize bar and head to head: at the end of the column between the two rosters.
   if (document.querySelector(`.${MARK}.box`)) return;
-  const a = names[0]!;
-  const b = names[names.length - 1]!;
-  let grid: HTMLElement | null = a.parentElement;
-  while (grid && !grid.contains(b)) grid = grid.parentElement;
-  if (!grid) return;
-  const cols = [...grid.children].filter((c) => !c.contains(a) && !c.contains(b));
-  const middle = cols.find((c) => (c as HTMLElement).offsetWidth > 150) as HTMLElement | undefined;
+  const middle = matchColumn();
   if (!middle) return;
   const box = document.createElement("div");
   box.className = `${MARK} box`;
